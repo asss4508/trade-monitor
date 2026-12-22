@@ -1,6 +1,6 @@
 // 글로벌 무역 탐색: 24 reporters x 50 HS4 headings from UN Comtrade, eight ways of reading them.
 import { loadProduct, loadReporter, monthsFrom, fmtMonth, fmtNum, fmtPct, deltaHTML, esc, growth, mom, movingAvg,
-  threeOnThree, sumWindow, lastIndex, UNITS, FLOW_LABEL } from '../data.js';
+  threeOnThree, sumWindow, lastIndex, pairedSums, UNITS, FLOW_LABEL } from '../data.js';
 import { lineChart, barList, treemap, growthColor, growthScaleHTML, SERIES } from '../charts.js';
 import { exportButtons } from '../export.js';
 
@@ -206,15 +206,21 @@ async function partnersView(body, { P, meta, rName, pName, hsName, partners }) {
     <div class="grid g2"><div><h3>최근 12개월 금액과 비중</h3><div id="bars"></div></div><div><h3>비중 추이(상위 3개 + 한국)</h3><div id="lines"></div></div></div>${sourceLine(P, meta)}</section>`;
   if (!world || lastIndex(world) < 0) { body.querySelector('#bars').innerHTML = '<div class="empty">관측값이 없습니다.</div>'; return; }
   const months = monthsFrom(store.start, store.n);
-  const last = lastIndex(world);
-  const w12 = sumWindow(world, last, 12) ?? world.slice(Math.max(0, last - 11), last + 1).reduce((t, v) => t + (v || 0), 0);
+  // Only months whose partner detail has been collected count, so shares are never diluted.
+  const partnerCodes = partners.filter(p => p.code !== 0).map(p => String(p.code));
+  const fetched = t => partnerCodes.some(c => flows[c]?.[t] != null);
+  let last = lastIndex(world);
+  while (last >= 0 && !fetched(last)) last--;
+  if (last < 0) { body.querySelector('#bars').innerHTML = '<div class="empty">상대국별 자료를 아직 수집하지 못했습니다.</div>'; return; }
+  const span = Array.from({ length: 12 }, (_, k) => last - k).filter(t => t >= 0 && fetched(t) && world[t] != null);
+  const w12 = span.reduce((t, k) => t + world[k], 0);
   const rows = partners.filter(p => p.code !== 0 && String(p.code) !== P.r).map(p => {
     const s = flows[String(p.code)];
-    const v = s ? s.slice(Math.max(0, last - 11), last + 1).reduce((t, x) => t + (x || 0), 0) : 0;
+    const v = s ? span.reduce((t, k) => t + (s[k] || 0), 0) : 0;
     return { code: String(p.code), v, share: w12 ? v / w12 : null, g: s ? growth(s, last, 12) : null };
   }).sort((a, b) => b.v - a.v);
   const other = Math.max(0, w12 - rows.reduce((t, r) => t + r.v, 0));
-  body.querySelector('#sub').textContent = `${fmtMonth(months[Math.max(0, last - 11)])}–${fmtMonth(months[last])} · 전 세계 ${fmtNum(w12 / 1e5, 1)}억 달러`;
+  body.querySelector('#sub').textContent = `${fmtMonth(months[last])}까지 ${span.length}개월 · 전 세계 ${fmtNum(w12 / 1e5, 1)}억 달러${span.length < 12 ? ' · 상대국별 자료를 받은 달만 합산' : ''}`;
   barList(body.querySelector('#bars'), [...rows, { code: 'other', v: other, share: w12 ? other / w12 : null }].map(r => ({
     name: r.code === 'other' ? '그 밖의 나라' : pName[r.code], value: r.v,
     label: `${fmtNum(r.v / 1e5, 1)}억 · ${fmtPct(r.share, { sign: false })}`,
@@ -308,14 +314,13 @@ async function koreaShare(body, { P, meta, ctx, rName, hsName, reporters }) {
     if (!kr || !world) return null;
     const i = lastIndex(kr);
     if (i < 0) return null;
-    const k12 = kr.slice(Math.max(0, i - 11), i + 1).reduce((t, x) => t + (x || 0), 0);
-    const w12 = world.slice(Math.max(0, i - 11), i + 1).reduce((t, x) => t + (x || 0), 0);
-    return { r, i, k12, share: w12 ? k12 / w12 : null, kr, world, g: growth(kr, i, 12) };
+    const pair = pairedSums(kr, world, i, 12);
+    return { r, i, k12: pair.part, n: pair.months, share: pair.share, kr, world, g: growth(kr, i, 12) };
   }).filter(x => x && x.share != null).sort((a, b) => b.share - a.share);
-  body.querySelector('#sub').textContent = '보고국마다 최신 관측월이 다릅니다. 막대 옆 작은 글씨가 각국의 마지막 관측월입니다.';
+  body.querySelector('#sub').textContent = '보고국마다 최신 관측월이 다릅니다. 작은 글씨는 마지막 관측월이며, 상대국별 자료가 12개월 미만이면 사용한 개월 수를 함께 적었습니다.';
   barList(body.querySelector('#bars'), rows.map(x => ({
-    name: x.r.ko, sub: fmtMonth(months[x.i]), value: x.share, label: fmtPct(x.share, { sign: false }),
-    title: `${x.r.ko}: 한국 관련 ${fmtNum(x.k12 / 1e5, 1)}억 달러(12개월), 비중 ${fmtPct(x.share, { sign: false })}, 금액 전년 대비 ${fmtPct(x.g)}`,
+    name: x.r.ko, sub: x.n < 12 ? `${fmtMonth(months[x.i])} · ${x.n}개월` : fmtMonth(months[x.i]), value: x.share, label: fmtPct(x.share, { sign: false }),
+    title: `${x.r.ko}: 한국 관련 ${fmtNum(x.k12 / 1e5, 1)}억 달러(${x.n}개월), 비중 ${fmtPct(x.share, { sign: false })}, 금액 전년 대비 ${fmtPct(x.g)}`,
   })), { color: 'var(--s2)' });
   const top = rows.slice().sort((a, b) => b.k12 - a.k12).slice(0, 4);
   const last = Math.max(...top.map(x => x.i));

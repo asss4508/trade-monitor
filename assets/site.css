@@ -172,7 +172,8 @@ main { padding-top: 22px; padding-bottom: 56px; }
 
 /* Bars list */
 .bars { display: flex; flex-direction: column; gap: 4px; }
-.bar-row { display: grid; grid-template-columns: minmax(90px, 200px) minmax(0, 1fr) 88px; gap: 10px; align-items: center; font-size: 13px; padding: 3px 4px; border-radius: 6px; }
+.bar-row { display: grid; grid-template-columns: minmax(90px, 200px) minmax(0, 1fr) minmax(88px, max-content); gap: 10px; align-items: center; font-size: 13px; padding: 3px 4px; border-radius: 6px; }
+.bar-row .val { white-space: nowrap; }
 .bar-row:hover, .bar-row:focus-visible { background: var(--surface-2); }
 .bar-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .bar-row .name small { color: var(--text-3); margin-left: 4px; }

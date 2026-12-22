@@ -1,6 +1,6 @@
 // 섹터 트래커: per-sector HS exports (KCS OpenAPI), flash items (KCS releases) and mirror data (Comtrade).
 import { loadPress, loadSignals, loadKoreaHS, loadProduct, monthsFrom, fmtMonth, fmtNum, fmtPct, deltaHTML, esc,
-  growth, sumWindow, lastIndex, SPAN_LABEL } from '../data.js';
+  growth, sumWindow, lastIndex, pairedSums, SPAN_LABEL } from '../data.js';
 import { lineChart, columnChart, barList, SERIES } from '../charts.js';
 import { exportButtons } from '../export.js';
 import { pressMonths, spanSeries, findItem, stockLinks, eok, pct } from './shared.js';
@@ -134,17 +134,17 @@ async function renderMirror(card, code, meta) {
     if (!kr || !world) return null;
     const i = lastIndex(kr);
     if (i < 0) return null;
-    const k12 = sumWindow(kr.map(x => x ?? 0), i, 12), w12 = sumWindow(world.map(x => x ?? 0), i, 12);
-    return { r, i, value: kr[i], yoy: growth(kr, i), share12: w12 ? k12 / w12 : null, k12, kr, world };
+    const pair = pairedSums(kr, world, i, 12);
+    return { r, i, value: kr[i], yoy: growth(kr, i), share12: pair.share, k12: pair.part, n: pair.months, kr, world };
   }).filter(Boolean).sort((a, b) => b.k12 - a.k12);
   card.innerHTML = `<div class="card-head"><div><h2>해외 수입 통계로 본 한국산 · HS ${hs4}</h2>
     <p>각국 세관이 집계한 '한국으로부터의 수입'입니다(미러 통계). 한국 통계보다 1~3개월 늦지만 상대국 시장 점유율을 볼 수 있습니다. 대만은 '기타 아시아'로 묶여 있어 보고국에서 빠집니다.</p></div>
     <a class="btn small" href="#explore?mode=korea&hs=${hs4}&f=M" style="display:inline-flex;align-items:center">글로벌 탐색에서 보기 →</a></div>
-    <div class="grid g2"><div><h3>최근 12개월 수입 중 한국산 비중</h3><div class="m1"></div></div><div><h3>주요 시장의 한국산 비중 추이</h3><div class="m2"></div></div></div>`;
+    <div class="grid g2"><div><h3>최근 12개월 수입 중 한국산 비중</h3><p class="chart-note" style="margin:0 0 6px">상대국별 자료가 있는 달만 계산합니다(12개월 미만이면 개월 수 표시).</p><div class="m1"></div></div><div><h3>주요 시장의 한국산 비중 추이</h3><div class="m2"></div></div></div>`;
   barList(card.querySelector('.m1'), rows.slice(0, 12).sort((a, b) => b.share12 - a.share12).map(x => ({
-    name: x.r.ko, sub: fmtMonth(months[x.i]), value: x.share12,
+    name: x.r.ko, sub: x.n < 12 ? `${fmtMonth(months[x.i])} · ${x.n}개월` : fmtMonth(months[x.i]), value: x.share12,
     label: fmtPct(x.share12, { sign: false }),
-    title: `${x.r.ko}의 한국산 수입: 최근 12개월 ${fmtNum(x.k12 / 1e5, 1)}억 달러, 비중 ${fmtPct(x.share12, { sign: false })}, 최신월 전년 대비 ${fmtPct(x.yoy)}`,
+    title: `${x.r.ko}의 한국산 수입: ${x.n}개월 ${fmtNum(x.k12 / 1e5, 1)}억 달러, 비중 ${fmtPct(x.share12, { sign: false })}, 최신월 전년 대비 ${fmtPct(x.yoy)}`,
   })));
   const top = rows.slice().sort((a, b) => b.k12 - a.k12).slice(0, 3);
   const from = Math.max(0, store.n - 36);

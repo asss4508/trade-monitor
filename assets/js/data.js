@@ -72,6 +72,18 @@ export function sumWindow(s, i, span) {
   for (let k = 0; k < span; k++) { if (s[i - k] == null) return null; t += s[i - k]; }
   return t;
 }
+/**
+ * Sums of `part` and `whole` over the last `span` months up to `end`, using only months where
+ * `has(t)` is true. Shares stay honest while a series is still being collected.
+ */
+export function pairedSums(part, whole, end, span = 12, has = t => part?.[t] != null && whole?.[t] != null) {
+  let a = 0, b = 0, n = 0;
+  for (let t = end; t > end - span && t >= 0; t--) {
+    if (!has(t) || whole?.[t] == null) continue;
+    a += part?.[t] || 0; b += whole[t]; n++;
+  }
+  return { part: a, whole: b, months: n, share: b ? a / b : null };
+}
 export function threeOnThree(s, i) {
   const a = sumWindow(s, i, 3), b = sumWindow(s, i - 3, 3);
   return a != null && b ? a / b - 1 : null;

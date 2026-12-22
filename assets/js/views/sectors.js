@@ -70,9 +70,10 @@ function renderSubs(card, sector, data, metric, ctx, api) {
   const months = monthsFrom(data.start, data.n);
   const i = lastIndex(data.total);
   const t12 = sumWindow(data.total.map(v => v ?? 0), i, 12);
+  const known = (xs = []) => xs.map((v, t) => (data.total[t] == null ? 0 : v ?? 0)); // shares only over months with a total
   const rows = data.groups.map(g => {
-    const v12 = sumWindow(g.exp.map(v => v ?? 0), i, 12);
-    const w12 = sumWindow((g.wgt || []).map(v => v ?? 0), i, 12);
+    const v12 = sumWindow(known(g.exp), i, 12);
+    const w12 = sumWindow(known(g.wgt), i, 12);
     return { ...g, v12, share: t12 ? v12 / t12 : null, yoy: growth(g.exp, i), g3: growth(g.exp, i, 3), g12: growth(g.exp, i, 12), uv: w12 ? v12 / w12 : null, last: g.exp[i] };
   }).sort((a, b) => b.v12 - a.v12);
   const otherRaw = sumWindow(data.other.map(v => v ?? 0), i, 12);

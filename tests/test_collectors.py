@@ -132,6 +132,15 @@ class OpenAPI(unittest.TestCase):
         with self.assertRaises(kcs_api.KeyError_):
             kcs_api.parse_items(xml)
 
+    def test_one_hs_level_is_summed(self):
+        rows = [{'hsCode': '8542', 'year': '2026.10', 'expDlr': '100'},
+                {'hsCode': '8542311000', 'year': '2026.10', 'expDlr': '60'},
+                {'hsCode': '8542321000', 'year': '2026.10', 'expDlr': '40'}]
+        self.assertEqual([r['expDlr'] for r in kcs_api.pick_level(rows, '8542')], ['100'])
+        sub = rows[1:] + [{'hsCode': '854231', 'year': '2026.10', 'expDlr': '60'}]
+        self.assertEqual(len(kcs_api.pick_level(sub, '8542')), 1)  # the 6-digit level, not 6 + 10 digits
+        self.assertEqual(kcs_api.pick_level([{'year': '2026.10', 'expDlr': '5'}], '8542'), [{'year': '2026.10', 'expDlr': '5'}])
+
     def test_windows_never_exceed_twelve_months(self):
         w = kcs_api.windows('2021-01', '2023-02')
         self.assertEqual(w[0], ('2021-01', '2021-12'))

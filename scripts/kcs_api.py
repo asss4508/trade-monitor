@@ -12,6 +12,7 @@ Store: data/korea/hs/<code>.json  {"code", "start", "n", "exp", "imp", "exp_t", 
 """
 import argparse
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -65,10 +66,40 @@ def num(value):
         return None
 
 
+LOG = {'shown': set()}
+
+
 def call(key, path, **params):
     query = '&'.join(f'{k}={v}' for k, v in params.items())
     text = http_get(f'{BASE}/{path}?serviceKey={key}&{query}', min_interval=0.25, timeout=60)
-    return parse_items(text)
+    rows = parse_items(text)
+    total = re.search(r'<totalCount>(\d+)</totalCount>', text)
+    if total and int(total.group(1)) > len(rows):
+        print(f'warning: {path} {params} returned {len(rows)} of {total.group(1)} rows', flush=True)
+    tag = path.split('/')[0]
+    if tag not in LOG['shown'] and rows:  # one diagnostic line per API, to see what the answers look like
+        LOG['shown'].add(tag)
+        codes = sorted({code_of(r) for r in rows})
+        print(f'{tag}: {len(rows)} rows, code levels {sorted({len(c) for c in codes})}, e.g. {codes[:4]}, fields {sorted(rows[0])}', flush=True)
+    return rows
+
+
+def code_of(row):
+    return re.sub(r'\D', '', row.get('hsCode') or row.get('hsCd') or '')
+
+
+def pick_level(rows, code):
+    """Use one HS level only, so a total row and its sub-codes are never added together."""
+    if not code:
+        return rows
+    exact = [r for r in rows if code_of(r) == code]
+    if exact:
+        return exact
+    under = [r for r in rows if code_of(r).startswith(code)]
+    if not under:
+        return rows  # no code field: the API already filtered by hsSgn
+    level = min(len(code_of(r)) for r in under)
+    return [r for r in under if len(code_of(r)) == level]
 
 
 def windows(start, end):
@@ -104,7 +135,7 @@ def sum_rows(rows, fields):
 
 def collect_code(key, code, countries, months, store):
     for a, b in windows(months[0], months[-1]):
-        rows = call(key, 'Itemtrade/getItemtradeList', strtYymm=a.replace('-', ''), endYymm=b.replace('-', ''), hsSgn=code)
+        rows = pick_level(call(key, 'Itemtrade/getItemtradeList', strtYymm=a.replace('-', ''), endYymm=b.replace('-', ''), hsSgn=code), code)
         for period, v in sum_rows(rows, ('expDlr', 'impDlr', 'expWgt')).items():
             idx = ym_diff(store['start'], period)
             if idx < 0:
@@ -115,6 +146,7 @@ def collect_code(key, code, countries, months, store):
             store['exp_t'][idx] = round(v['expWgt'] / 1000, 1)
         for iso, _ in countries:
             rows = call(key, 'nitemtrade/getNitemtradeList', strtYymm=a.replace('-', ''), endYymm=b.replace('-', ''), hsSgn=code, cntyCd=iso)
+            rows = pick_level([r for r in rows if not r.get('statCd') or r.get('statCd') == iso], code)
             series = store['cty'].setdefault(iso, [])
             for period, v in sum_rows(rows, ('expDlr',)).items():
                 idx = ym_diff(store['start'], period)
@@ -129,6 +161,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--full', action='store_true', help='refetch everything since 2021-01')
     ap.add_argument('--only', default=None, help='comma separated HS codes')
+    ap.add_argument('--max-minutes', type=float, default=20, help='start no new HS code after this')
     args = ap.parse_args()
     key = encoded_key()
     status_path = STORE / 'api_status.json'
@@ -166,6 +199,9 @@ def main():
         save_json(total_path, total)
         published = next((ym_add(START, i) for i in range(len(total['exp']) - 1, -1, -1) if total['exp'][i]), None)
         for code in codes:
+            if (time.time() - began) / 60 > args.max_minutes:
+                print(f'time budget reached; {code} and later codes continue next run', flush=True)
+                break
             path = STORE / 'hs' / f'{code}.json'
             store = load_json(path) or {'code': code, 'start': START, 'n': 0}
             fresh = not store.get('n') or args.full

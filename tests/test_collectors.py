@@ -226,5 +226,29 @@ class Growth(unittest.TestCase):
         self.assertIsNone(build.growth([None] * 24, 23))
 
 
+class BuildChecks(unittest.TestCase):
+    """A broken item leaves the site with a warning; everything else still updates."""
+
+    def test_contradicting_releases_leave_together(self):
+        def rel(rid, period, span, cur):
+            return {'id': rid, 'period': period, 'span': span, 'exports': {'cur': cur}}
+        rows = [rel('a', '2026-10', '1-10', 100), rel('b', '2026-10', '1-20', 200), rel('c', '2026-10', 'month_final', 400),
+                rel('d', '2026-11', '1-10', 100), rel('e', '2026-11', '1-20', 90), rel('f', '2026-11', 'month_prelim', 300)]
+        problems = []
+        kept = build.drop_contradictions(rows, problems)
+        self.assertEqual([r['id'] for r in kept], ['a', 'b', 'c', 'f'])
+        self.assertEqual(len(problems), 1)
+        self.assertIn('2026-11', problems[0])
+
+    def test_damaged_product_store_is_left_out(self):
+        problems = []
+        good = {'hs': '8504', 'n': 2, 'v': {'842': {'M': {'0': [1, 2]}}}}
+        short = {'hs': '8542', 'n': 2, 'v': {'842': {'M': {'0': [1]}, 'X': {'0': [-1, 2]}}}}
+        self.assertTrue(build.check_product(good, problems))
+        self.assertFalse(build.check_product(short, problems))
+        self.assertEqual(len(problems), 1)
+        self.assertIn('8542', problems[0])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -17,6 +17,9 @@ export async function render(root, params, ctx) {
     <div class="page-head"><div><h1>자료·업데이트</h1>
       <p>이 사이트의 숫자는 GitHub Actions가 정해진 시간마다 공식 원자료를 직접 받아 갱신합니다. 각 출처의 범위, 최신 기준월, 수집 상태를 확인할 수 있습니다.</p></div>
       <div class="meta-line">마지막 정리 ${esc((meta.built || '').replace('T', ' ').slice(0, 16))} UTC</div></div>
+    ${(meta.warnings || []).length ? `<section class="card" style="margin-bottom:16px"><div class="callout"><b>⚠ 검증에서 빠진 항목 ${meta.warnings.length}건</b>
+      <p style="margin:6px 0">마지막 정리 때 서로 맞지 않는 숫자가 있어 아래 항목은 화면에서 뺐습니다. 나머지 자료는 정상적으로 갱신됩니다.</p>
+      <ul style="margin:0;padding-left:18px">${meta.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div></section>` : ''}
     <section class="card"><div class="card-head"><div><h2>출처와 갱신 주기</h2></div></div>
       <div class="table-wrap"><table><thead><tr><th>자료</th><th>내용</th><th>최신 기준</th><th>자동 갱신</th><th>원자료</th></tr></thead><tbody>
         <tr><td><b>관세청 수출입 현황(속보)</b></td><td class="wrap">1~10일·1~20일 잠정치, 월간 잠정·확정치. 총괄, 주요 10대 품목·국가(10·20일), 국가·지역별(월간 확정)</td>

@@ -30,6 +30,24 @@ concurrency:
 # validates everything on the latest main, commits the site files, and, while a backfill still has
 # work and this run made progress, queues the next run (at most 48 in a row).
 jobs:
+  clock:
+    # The clock workflow queues this one hourly; this job restarts the clock if it ever stopped,
+    # so either of the two can bring the other back.
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Make sure the hourly clock is running
+        run: |
+          live=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow clock.yml --limit 10 \
+            --json status --jq '[.[] | select(.status != "completed")] | length') || exit 0
+          if [ "$live" = "0" ]; then
+            gh workflow run clock.yml --repo "$GITHUB_REPOSITORY" --ref main && echo 'clock was stopped; restarted it'
+          else
+            echo 'clock is running'
+          fi
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 5

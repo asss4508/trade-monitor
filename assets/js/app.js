@@ -60,6 +60,10 @@ function freshness(m) {
   chips.push(apiMonth
     ? `<span class="chip"><span class="dot"></span>품목별 월간 <b>${fmtMonth(apiMonth)}</b></span>`
     : `<span class="chip"><span class="dot stale"></span>품목별 월간 <b>${api.key ? '키 반영 대기' : '키 등록 전'}</b></span>`);
+  // The site only knows its data when the last build ran; say so when that is getting old.
+  const hours = m.built ? (Date.now() - Date.parse(m.built)) / 36e5 : null;
+  if (hours != null && hours > 36) chips.push(`<a class="chip warn" href="#sources" title="마지막 정리 ${esc(m.built.slice(0, 16).replace('T', ' '))} UTC">⚠ 업데이트 <b>${Math.floor(hours / 24)}일째 멈춤</b></a>`);
+  if ((m.warnings || []).length) chips.push(`<a class="chip warn" href="#sources">⚠ 검증 경고 <b>${m.warnings.length}건</b></a>`);
   document.getElementById('fresh').innerHTML = chips.join('');
 }
 

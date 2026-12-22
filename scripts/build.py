@@ -4,7 +4,9 @@ Outputs
   data/site/meta.json         catalog, data freshness, changelog (read first by the page)
   data/site/korea-press.json  KCS 10/20-day and monthly releases as one ordered list
   data/comtrade/r/<code>.json World-partner series of every product for one reporter
-Fails (exit 1) when a store is inconsistent, so a broken collection never reaches the site.
+Anything inconsistent (a damaged product store, a release that contradicts its own month,
+sub-categories larger than their codes) is left out of the site and listed in meta.json
+'warnings', which the page shows. One broken item never stops the rest from updating.
 """
 import sys
 
@@ -12,6 +14,7 @@ from common import CONFIG, DATA, load_json, now_iso, save_json, ym_add
 
 SITE = DATA / 'site'
 SPAN_ORDER = {'1-10': 0, '1-20': 1, 'month_prelim': 2, 'month_final': 3}
+SPAN_KO = {'1-10': '1~10일', '1-20': '1~20일', 'month_prelim': '월간 잠정', 'month_final': '월간 확정'}
 
 
 def latest_index(series):
@@ -22,14 +25,18 @@ def latest_index(series):
 
 
 def check_product(store, problems):
-    n = store['n']
+    """True when the product store is usable; otherwise its problems are recorded."""
+    n, bad = store['n'], []
     for rep, flows in store['v'].items():
         for flow, partners in flows.items():
             for partner, series in partners.items():
                 if len(series) != n:
-                    problems.append(f"{store['hs']} {rep}/{flow}/{partner}: length {len(series)} != {n}")
+                    bad.append(f"보고국 {rep} {flow} 상대국 {partner}: 길이 {len(series)}≠{n}")
                 if any(v is not None and v < 0 for v in series):
-                    problems.append(f"{store['hs']} {rep}/{flow}/{partner}: negative value")
+                    bad.append(f"보고국 {rep} {flow} 상대국 {partner}: 음수 값")
+    if bad:
+        problems.append(f"UN Comtrade HS {store['hs']} 제외(저장 파일 이상 — {'; '.join(bad[:3])}{' 외' if len(bad) > 3 else ''})")
+    return not bad
 
 
 def build_comtrade(products, reporters, problems):
@@ -38,9 +45,8 @@ def build_comtrade(products, reporters, problems):
     start, n = None, 0
     for hs in products:
         store = load_json(DATA / 'comtrade' / 'p' / f'{hs}.json')
-        if not store:
+        if not store or not check_product(store, problems):
             continue
-        check_product(store, problems)
         start, n = store['start'], max(n, store['n'])
         for rep, flows in store['v'].items():
             for flow, partners in flows.items():
@@ -86,25 +92,34 @@ def build_press(problems):
         t = rec['totals']
         exp = t.get('exports') or {}
         if not exp.get('cur') or exp['cur'] <= 0:
-            problems.append(f'release {nid}: export total missing')
+            problems.append(f"관세청 {rec.get('period')} {SPAN_KO.get(rec.get('span'), rec.get('span'))} 발표 제외(수출 총액을 읽지 못함)")
             continue
         out.append({k: rec.get(k) for k in ('id', 'period', 'span', 'published', 'title', 'source', 'summary', 'items',
                                             'countries', 'country_month', 'working_days')} | {
             'exports': exp, 'exports_yoy': t.get('exports_yoy'), 'imports': t.get('imports'),
             'imports_yoy': t.get('imports_yoy'), 'balance': t.get('balance'), 'columns': t.get('columns')})
     out.sort(key=lambda r: (r['period'], SPAN_ORDER.get(r['span'], 9)))
-    # Within a month the cumulative 1-10 < 1-20 < whole month; a reversal means a parsing slip.
-    by_month = {}
-    for r in out:
-        by_month.setdefault(r['period'], {})[r['span']] = r['exports']['cur']
-    for month, spans in by_month.items():
-        if spans.get('1-10') and spans.get('1-20') and spans['1-10'] > spans['1-20']:
-            problems.append(f'{month}: 1-10 exports exceed 1-20 exports')
-        full = spans.get('month_final') or spans.get('month_prelim')
-        if spans.get('1-20') and full and spans['1-20'] > full:
-            problems.append(f'{month}: 1-20 exports exceed the monthly total')
+    out = drop_contradictions(out, problems)
     save_json(SITE / 'korea-press.json', out)
     return out
+
+
+def drop_contradictions(rows, problems):
+    """Within a month the cumulative 1-10 <= 1-20 <= whole month. A reversal means one of the two
+    releases was misread, and it is not knowable which, so both leave the site with a warning."""
+    by_month = {}
+    for r in rows:
+        by_month.setdefault(r['period'], {})[r['span']] = r
+    drop = set()
+    for month, spans in by_month.items():
+        full = spans.get('month_final') or spans.get('month_prelim')
+        for a, b in ((spans.get('1-10'), spans.get('1-20')), (spans.get('1-20'), full)):
+            if a and b and a['exports']['cur'] > b['exports']['cur']:
+                drop.update((a['id'], b['id']))
+                problems.append(f"관세청 {month} {SPAN_KO[a['span']]}·{SPAN_KO[b['span']]} 발표 제외"
+                                f"({SPAN_KO[a['span']]} 수출 {a['exports']['cur'] / 100:,.1f}억 달러가 "
+                                f"{SPAN_KO[b['span']]} {b['exports']['cur'] / 100:,.1f}억 달러보다 큼)")
+    return [r for r in rows if r['id'] not in drop]
 
 
 def summarize_press(rows):
@@ -250,10 +265,12 @@ def build_korea_subs(sectors, problems):
             groups.append({'id': g['id'], 'ko': g['ko'], 'hs': g['hs'], 'exp': exp, 'wgt': wgt, 'complete': len(parts) == len(g['hs'])})
         total = [None if any(pad(st['exp'])[t] is None for st in stores.values()) else sum(pad(st['exp'])[t] for st in stores.values()) for t in range(n)]
         other = [None if total[t] is None or any(g['exp'][t] is None for g in groups) else max(0, total[t] - sum(g['exp'][t] for g in groups)) for t in range(n)]
-        for t in range(n):  # groups must never add up to more than the codes they come from
-            if total[t] is not None and groups and all(g['exp'][t] is not None for g in groups) and sum(g['exp'][t] for g in groups) > total[t] * 1.01 + 5:
-                problems.append(f"{s['id']}: sub-categories exceed the sector total in {ym_add(start, t)}")
-                break
+        over = next((t for t in range(n)  # groups must never add up to more than the codes they come from
+                     if total[t] is not None and groups and all(g['exp'][t] is not None for g in groups)
+                     and sum(g['exp'][t] for g in groups) > total[t] * 1.01 + 5), None)
+        if over is not None:
+            problems.append(f"{s['ko']} 세부 구성 제외({ym_add(start, over)} 세부 합계가 섹터 합계보다 큼)")
+            continue
         out[s['id']] = {'start': start, 'n': n, 'groups': groups, 'other': other, 'total': total}
     save_json(SITE / 'korea-subs.json', out)
     return out
@@ -323,13 +340,10 @@ def main():
         'comtrade': comtrade, 'press': press, 'korea_api': korea_api_summary(sectors['sectors']),
     }
     meta['changes'] = changelog(old, comtrade, press)
-    if problems:
-        print('data problems:\n  ' + '\n  '.join(problems[:40]))
-        return 1
     subs = build_korea_subs(sectors, problems)
+    meta['warnings'] = problems[:40]
     if problems:
-        print('data problems:\n  ' + '\n  '.join(problems[:40]))
-        return 1
+        print('left out of the site:\n  ' + '\n  '.join(problems[:40]))
     signals = build_signals(products_cfg, sectors, comtrade and comtrade['start'])
     signals['korea_sub_top'] = sub_highlights(subs)
     save_json(SITE / 'signals.json', signals)

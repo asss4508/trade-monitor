@@ -1,5 +1,5 @@
 // 섹터 트래커: per-sector HS exports (KCS OpenAPI), flash items (KCS releases) and mirror data (Comtrade).
-import { loadPress, loadSignals, loadKoreaHS, loadProduct, monthsFrom, fmtMonth, fmtNum, fmtPct, deltaHTML, esc,
+import { loadPress, loadSignals, loadKoreaHS, loadKoreaSubs, loadProduct, monthsFrom, fmtMonth, fmtNum, fmtPct, deltaHTML, esc,
   growth, sumWindow, lastIndex, pairedSums, SPAN_LABEL } from '../data.js';
 import { lineChart, columnChart, barList, SERIES } from '../charts.js';
 import { exportButtons } from '../export.js';
@@ -21,7 +21,7 @@ export async function render(root, params, ctx) {
   const sector = sectors.find(s => s.id === params.get('s')) || sectors[0];
   const code = sector.hs.find(h => h.code === params.get('hs'))?.code || sector.hs[0].code;
   const hasHS = !!meta.korea_api?.codes?.[code];
-  const [press, signals, store] = await Promise.all([loadPress(), loadSignals(), hasHS ? loadKoreaHS(code) : null]);
+  const [press, signals, store, subs] = await Promise.all([loadPress(), loadSignals(), hasHS ? loadKoreaHS(code) : null, loadKoreaSubs()]);
   const ks = signals?.korea_sector || {};
 
   root.innerHTML = `
@@ -42,14 +42,79 @@ export async function render(root, params, ctx) {
     <section class="card"><div class="card-head"><div><h2>${esc(sector.ko)}</h2><p>HS 코드를 고르면 아래 수치가 바뀝니다.</p></div></div>
       <div class="seg" role="group" aria-label="HS 코드 선택">${sector.hs.map(h => `<button type="button" data-hs="${h.code}" aria-pressed="${h.code === code}">${h.code} ${esc(h.ko)}</button>`).join('')}</div>
       <div style="margin-top:12px"><span class="label">관련 종목</span><div style="margin-top:6px">${stockLinks(sector.stocks)}</div></div></section>
+    <section class="card section-gap" id="subs"></section>
     <section class="card section-gap" id="monthly"></section>
     <section class="card section-gap" id="flash" hidden></section>
     <section class="card section-gap" id="mirror"></section>`;
   detail.querySelectorAll('[data-hs]').forEach(b => b.addEventListener('click', () => ctx.navigate({ s: sector.id, hs: b.dataset.hs })));
 
+  renderSubs(detail.querySelector('#subs'), sector, subs[sector.id], params.get('sm') === 'yoy' ? 'yoy' : 'value', ctx, meta.korea_api || {});
   renderMonthly(detail.querySelector('#monthly'), sector, code, store, countryName, meta.korea_api || {});
   renderFlash(detail.querySelector('#flash'), sector, press);
   await renderMirror(detail.querySelector('#mirror'), code, meta);
+}
+
+// Sub-categories (HS 2022 subheadings, e.g. transformers by kVA, cosmetics by type) for the whole sector.
+function renderSubs(card, sector, data, metric, ctx, api) {
+  const head = `<div class="card-head"><div><h2>세부 구성 · ${esc(sector.ko)}</h2>
+    <p>HS 6자리 세부 분류로 나눈 수출입니다(관세청 품목별 수출실적의 10단위 품목을 합산). 그룹 정의는 아래 표의 HS 코드를 보세요.</p></div><span class="x"></span></div>`;
+  const ready = data && data.groups.some(g => g.hs.some(h => h.length > 4));
+  if (!data || !ready) {
+    card.innerHTML = head + (api.key
+      ? '<div class="callout">세부 품목 자료를 수집하고 있습니다. 관세청 API가 느려 섹터마다 몇 분씩 걸리며, 정시 실행에서 차례로 채워집니다.</div>'
+      : '<div class="callout">공공데이터포털 인증키를 등록하면 세부 구성이 채워집니다.</div>');
+    return;
+  }
+  const months = monthsFrom(data.start, data.n);
+  const i = lastIndex(data.total);
+  const t12 = sumWindow(data.total.map(v => v ?? 0), i, 12);
+  const rows = data.groups.map(g => {
+    const v12 = sumWindow(g.exp.map(v => v ?? 0), i, 12);
+    const w12 = sumWindow((g.wgt || []).map(v => v ?? 0), i, 12);
+    return { ...g, v12, share: t12 ? v12 / t12 : null, yoy: growth(g.exp, i), g3: growth(g.exp, i, 3), g12: growth(g.exp, i, 12), uv: w12 ? v12 / w12 : null, last: g.exp[i] };
+  }).sort((a, b) => b.v12 - a.v12);
+  const other12 = sumWindow(data.other.map(v => v ?? 0), i, 12);
+  card.innerHTML = head + `
+    <div class="grid g2"><div><h3>최근 12개월 수출 비중 · ${fmtMonth(months[Math.max(0, i - 11)])}–${fmtMonth(months[i])}</h3><div class="s1"></div></div>
+      <div><div class="card-head" style="margin:0 0 6px"><h3 style="margin:0">월별 추이(상위 5개)</h3>
+        <span class="seg" role="group" aria-label="지표"><button type="button" data-sm="value" aria-pressed="${metric === 'value'}">금액</button><button type="button" data-sm="yoy" aria-pressed="${metric === 'yoy'}">전년 대비</button></span></div><div class="s2"></div></div></div>
+    <div class="table-wrap section-gap"><table><thead><tr><th>세부 품목</th><th>HS</th><th class="num">${fmtMonth(months[i])}</th><th class="num">전년 동월 대비</th><th class="num">최근 3개월</th><th class="num">최근 12개월</th><th class="num">비중</th><th class="num">단가(달러/kg)</th></tr></thead><tbody>${
+      rows.map(r => `<tr><td>${esc(r.ko)}</td><td class="muted">${r.hs.map(h => h.length > 4 ? h.slice(0, 4) + '.' + h.slice(4) : h).join(', ')}</td><td class="num">${fmtNum(r.last == null ? null : r.last / 1e5, 2)}억</td><td class="num">${deltaHTML(r.yoy)}</td><td class="num">${deltaHTML(r.g3)}</td><td class="num">${fmtNum(r.v12 / 1e5, 1)}억</td><td class="num">${fmtPct(r.share, { sign: false })}</td><td class="num">${r.uv == null ? '—' : fmtNum(r.uv, r.uv >= 100 ? 0 : 1)}</td></tr>`).join('')}
+      ${other12 > 0 ? `<tr><td class="muted">그 밖의 세부 품목</td><td></td><td class="num muted">${fmtNum((data.other[i] ?? 0) / 1e5, 2)}억</td><td></td><td></td><td class="num muted">${fmtNum(other12 / 1e5, 1)}억</td><td class="num muted">${fmtPct(t12 ? other12 / t12 : null, { sign: false })}</td><td></td></tr>` : ''}
+    </tbody></table></div>`;
+  barList(card.querySelector('.s1'), [...rows, ...(other12 > 0 ? [{ ko: '그 밖의 세부 품목', v12: other12, share: t12 ? other12 / t12 : null }] : [])].map(r => ({
+    name: r.ko, value: r.v12, label: `${fmtNum(r.v12 / 1e5, 1)}억 · ${fmtPct(r.share, { sign: false })}`,
+    title: `${r.ko}: 최근 12개월 ${fmtNum(r.v12 / 1e5, 1)}억 달러, 비중 ${fmtPct(r.share, { sign: false })}${r.g12 != null ? `, 직전 12개월 대비 ${fmtPct(r.g12)}` : ''}`,
+  })));
+  const top = rows.slice(0, 5);
+  const from = Math.max(0, i - 35);
+  const win = months.slice(from, i + 1);
+  lineChart(card.querySelector('.s2'), {
+    months: win, height: 250, label: '세부 품목 추이',
+    series: top.map((g, k) => ({ name: g.ko, color: SERIES[k], values: win.map((_, j) => (metric === 'yoy' ? growth(g.exp, from + j) : (g.exp[from + j] == null ? null : g.exp[from + j] / 1e5))) })),
+    fmt: v => (metric === 'yoy' ? fmtPct(v) : fmtNum(v, 2) + '억'), axisFmt: v => (metric === 'yoy' ? fmtPct(v, { digits: 0 }) : fmtNum(v, v >= 10 ? 0 : 1)),
+  });
+  card.querySelectorAll('[data-sm]').forEach(b => b.addEventListener('click', () => ctx.navigate({ sm: b.dataset.sm === 'yoy' ? 'yoy' : null })));
+  card.querySelector('.x').append(exportButtons(() => ({
+    headers: ['월', ...data.groups.map(g => `${g.ko}(천달러)`), '그 밖(천달러)'],
+    rows: months.map((m, t) => [m, ...data.groups.map(g => g.exp[t]), data.other[t]]),
+    filename: `관세청_${sector.ko}_세부구성`,
+  })));
+}
+
+function hs10Table(store) {
+  const lines = Object.entries(store.sub || {});
+  if (!lines.length) return '';
+  const months = monthsFrom(store.start, store.n);
+  const i = lastIndex(store.exp);
+  const rows = lines.map(([hs, l]) => {
+    const e = l.e.map((v, t) => (v == null && store.exp[t] != null ? 0 : v));
+    const v12 = sumWindow(e.map(v => v ?? 0), i, 12), w12 = sumWindow((l.w || []).map(v => v ?? 0), i, 12);
+    return { hs, name: l.n, last: e[i], yoy: growth(e, i), v12, uv: w12 ? v12 / w12 : null };
+  }).filter(r => r.v12 > 0).sort((a, b) => b.v12 - a.v12);
+  return `<details class="method section-gap"><summary>HS 10단위 세부 품목 ${rows.length}개 · 관세청 품목명</summary>
+    <div class="table-wrap" style="margin-top:8px;max-height:420px;overflow:auto"><table><thead><tr><th>HS 10단위</th><th>품목명</th><th class="num">${fmtMonth(months[i])}</th><th class="num">전년 동월 대비</th><th class="num">최근 12개월</th><th class="num">단가(달러/kg)</th></tr></thead><tbody>${
+      rows.map(r => `<tr><td class="num">${r.hs.slice(0, 4)}.${r.hs.slice(4, 6)}-${r.hs.slice(6)}</td><td class="wrap">${esc(r.name)}</td><td class="num">${fmtNum((r.last ?? 0) / 1e3, 1)}백만</td><td class="num">${deltaHTML(r.yoy)}</td><td class="num">${fmtNum(r.v12 / 1e5, 2)}억</td><td class="num">${r.uv == null ? '—' : fmtNum(r.uv, r.uv >= 100 ? 0 : 1)}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
 function renderMonthly(card, sector, code, store, countryName, api) {
@@ -74,7 +139,8 @@ function renderMonthly(card, sector, code, store, countryName, api) {
       <div class="tile"><div class="label">수출 단가</div><div class="value">${unitValue[i] == null ? '—' : fmtNum(unitValue[i], unitValue[i] >= 100 ? 0 : 1)}<small>달러/kg</small></div><div class="note">${deltaHTML(growth(unitValue, i))} 전년 동월 대비</div></div>
     </div>
     <div class="grid g2"><div><h3>월별 수출액(억 달러)</h3><div class="c1"></div></div><div><h3>증가율</h3><div class="c2"></div></div></div>
-    <div class="grid g2 section-gap"><div><h3>국가별 수출 · 최근 12개월</h3><div class="c3"></div></div><div><h3>수출 단가(달러/kg)</h3><div class="c4"></div></div></div>`;
+    <div class="grid g2 section-gap"><div><h3>국가별 수출 · 최근 12개월</h3><div class="c3"></div></div><div><h3>수출 단가(달러/kg)</h3><div class="c4"></div></div></div>
+    ${hs10Table(store)}`;
   const win = months.slice(from, i + 1);
   columnChart(card.querySelector('.c1'), { months: win, values: store.exp.slice(from, i + 1).map(v => (v == null ? null : v / 1e5)), fmt: v => fmtNum(v, 1) + '억 달러', axisFmt: v => fmtNum(v, 0), label: '월별 수출액', highlight: win.length - 1 });
   lineChart(card.querySelector('.c2'), {

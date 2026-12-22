@@ -27,6 +27,7 @@ export const loadProduct = hs => getJSON(`data/comtrade/p/${hs}.json`, { optiona
 export const loadReporter = code => getJSON(`data/comtrade/r/${code}.json`, { optional: true });
 export const loadKoreaHS = code => getJSON(`data/korea/hs/${code}.json`, { optional: true });
 export const loadKoreaTotal = () => getJSON('data/korea/total.json', { optional: true });
+export const loadKoreaSubs = () => getJSON('data/site/korea-subs.json', { optional: true }).then(r => r || {});
 
 // Months are 'YYYY-MM'.
 export function addMonths(ym, k) {

@@ -128,7 +128,27 @@ def ensure(store, n):
         store[key].extend([None] * (n - len(store[key])))
     for series in store.setdefault('cty', {}).values():
         series.extend([None] * (n - len(series)))
+    for line in store.setdefault('sub', {}).values():
+        for key in ('e', 'w'):
+            line[key].extend([None] * (n - len(line[key])))
     store['n'] = max(store.get('n', 0), n)
+
+
+def record_lines(store, code, rows):
+    """Keep the 10-digit HSK lines (with KCS's Korean names) so sub-categories can be built
+    without extra calls: 'sub': {hs10: {'n': name, 'e': [USD thousand], 'w': [tonnes]}}."""
+    for row in rows:
+        hs10 = code_of(row)
+        period = to_period(row.get('year'))
+        if len(hs10) != 10 or not hs10.startswith(code) or not period:
+            continue
+        idx = ym_diff(store['start'], period)
+        if idx < 0:
+            continue
+        ensure(store, idx + 1)
+        line = store['sub'].setdefault(hs10, {'n': (row.get('statKor') or '').strip(), 'e': [None] * store['n'], 'w': [None] * store['n']})
+        line['e'][idx] = round((num(row.get('expDlr')) or 0) / 1000)
+        line['w'][idx] = round((num(row.get('expWgt')) or 0) / 1000, 1)
 
 
 def sum_rows(rows, fields):
@@ -151,7 +171,9 @@ def collect_code(key, code, countries, months, store):
     ensure(store, store.get('n', 0))  # a code new in HS 2022 (e.g. 8524) answers 2021 with nothing
     cty_from = months[-1] and ym_add(months[-1], -(CTY_MONTHS - 1))
     for a, b in windows(months[0], months[-1]):
-        rows = pick_level(call(key, 'Itemtrade/getItemtradeList', strtYymm=a.replace('-', ''), endYymm=b.replace('-', ''), hsSgn=code), code)
+        raw = call(key, 'Itemtrade/getItemtradeList', strtYymm=a.replace('-', ''), endYymm=b.replace('-', ''), hsSgn=code)
+        record_lines(store, code, raw)
+        rows = pick_level(raw, code)
         for period, v in sum_rows(rows, ('expDlr', 'impDlr', 'expWgt')).items():
             idx = ym_diff(store['start'], period)
             if idx < 0:
@@ -249,7 +271,7 @@ def main():
                 break
             path = STORE / 'hs' / f'{code}.json'
             store = load_json(path) or {'code': code, 'start': START, 'n': 0}
-            fresh = not store.get('n') or args.full
+            fresh = not store.get('n') or args.full or 'sub' not in store  # stores from before the HS10 lines
             have = published and store.get('n', 0) > ym_diff(START, published) and store['exp'][ym_diff(START, published)] is not None
             age = (time.time() - time.mktime(time.strptime(store['updated'][:19], '%Y-%m-%dT%H:%M:%S'))) / 86400 if store.get('updated') else 99
             if not fresh and have and age < 7 and not args.only:

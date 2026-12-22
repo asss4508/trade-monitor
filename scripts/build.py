@@ -197,6 +197,85 @@ def build_signals(products_cfg, sectors, start):
             **korea_hs_signals(sectors)}
 
 
+def prefix_series(stores, prefix):
+    """Monthly exports and tonnes for an HS prefix. A prefix equal to a collected code uses that
+    code's totals; a longer one adds the code's 10-digit lines (a missing line = no exports that
+    month, as long as the code itself was collected for the month)."""
+    for code, store in stores.items():
+        if prefix == code:
+            return store['exp'], store.get('exp_t') or [None] * store['n']
+        if prefix.startswith(code) and store.get('sub'):
+            lines = [line for hs10, line in store['sub'].items() if hs10.startswith(prefix)]
+            exp, wgt = [], []
+            for t in range(store['n']):
+                if store['exp'][t] is None:
+                    exp.append(None); wgt.append(None)
+                    continue
+                exp.append(sum((line['e'][t] or 0) for line in lines if t < len(line['e'])))
+                wgt.append(round(sum((line['w'][t] or 0) for line in lines if t < len(line['w'])), 1))
+            return exp, wgt
+    return None, None
+
+
+def build_korea_subs(sectors, problems):
+    """data/site/korea-subs.json: per sector, the configured sub-categories as monthly series,
+    plus whatever the groups leave out of the sector total ('other')."""
+    out = {}
+    for s in sectors['sectors']:
+        stores = {}
+        for h in s['hs']:
+            store = load_json(DATA / 'korea' / 'hs' / f"{h['code']}.json")
+            if store and store.get('exp'):
+                stores[h['code']] = store
+        if not stores or not s.get('subs'):
+            continue
+        n = max(st['n'] for st in stores.values())
+        start = next(iter(stores.values()))['start']
+        pad = lambda xs: list(xs) + [None] * (n - len(xs))
+        groups = []
+        for g in s['subs']:
+            parts = [prefix_series(stores, p) for p in g['hs']]
+            parts = [(pad(e), pad(w)) for e, w in parts if e is not None]
+            if not parts:
+                continue
+            exp = [None if any(e[t] is None for e, _ in parts) else sum(e[t] for e, _ in parts) for t in range(n)]
+            wgt = [None if any(w[t] is None for _, w in parts) else round(sum(w[t] for _, w in parts), 1) for t in range(n)]
+            groups.append({'id': g['id'], 'ko': g['ko'], 'hs': g['hs'], 'exp': exp, 'wgt': wgt, 'complete': len(parts) == len(g['hs'])})
+        total = [None if any(pad(st['exp'])[t] is None for st in stores.values()) else sum(pad(st['exp'])[t] for st in stores.values()) for t in range(n)]
+        other = [None if total[t] is None or any(g['exp'][t] is None for g in groups) else max(0, total[t] - sum(g['exp'][t] for g in groups)) for t in range(n)]
+        for t in range(n):  # groups must never add up to more than the codes they come from
+            if total[t] is not None and groups and all(g['exp'][t] is not None for g in groups) and sum(g['exp'][t] for g in groups) > total[t] * 1.01 + 5:
+                problems.append(f"{s['id']}: sub-categories exceed the sector total in {ym_add(start, t)}")
+                break
+        out[s['id']] = {'start': start, 'n': n, 'groups': groups, 'other': other, 'total': total}
+    save_json(SITE / 'korea-subs.json', out)
+    return out
+
+
+def sub_highlights(subs):
+    """The sub-category with the strongest 3-month growth among those with at least 5% of the
+    sector's last 12 months, for the overview's sector monitor."""
+    top = {}
+    for sid, d in subs.items():
+        total = d['total']
+        i = latest_index(total)
+        if i is None:
+            continue
+        t12 = sum(v for v in total[max(0, i - 11):i + 1] if v)
+        best = None
+        for g in d['groups']:
+            e = g['exp']
+            if e[i] is None:
+                continue
+            share = sum(v for v in e[max(0, i - 11):i + 1] if v) / t12 if t12 else 0
+            g3 = growth(e, i, 3)
+            if share >= 0.05 and g3 is not None and (best is None or g3 > best['g3']):
+                best = {'id': g['id'], 'ko': g['ko'], 'g3': g3, 'yoy': growth(e, i), 'share': share, 'month': ym_add(d['start'], i)}
+        if best:
+            top[sid] = best
+    return top
+
+
 def korea_hs_signals(sectors):
     """Latest month, YoY and 3-month growth of Korea's exports per HS code and per sector
     (sum of the sector's codes), from the KCS OpenAPI store."""
@@ -240,7 +319,13 @@ def main():
     if problems:
         print('data problems:\n  ' + '\n  '.join(problems[:40]))
         return 1
-    save_json(SITE / 'signals.json', build_signals(products_cfg, sectors, comtrade and comtrade['start']))
+    subs = build_korea_subs(sectors, problems)
+    if problems:
+        print('data problems:\n  ' + '\n  '.join(problems[:40]))
+        return 1
+    signals = build_signals(products_cfg, sectors, comtrade and comtrade['start'])
+    signals['korea_sub_top'] = sub_highlights(subs)
+    save_json(SITE / 'signals.json', signals)
     save_json(SITE / 'meta.json', meta)
     print(f"built: comtrade {comtrade['n'] if comtrade else 0} months, press {press['count']} releases, "
           f"{len(meta['changes'])} changelog entries")

@@ -114,7 +114,9 @@ export async function render(root, params, ctx) {
       return it ? `${esc(name)} ${deltaHTML(it.yoy / 100)}` : '';
     }).filter(Boolean).join('<br>') || '<span class="muted">속보 품목 아님</span>';
     const k = ks[s.id];
-    const monthly = k ? `${fmtNum(k.value / 1e5, 1)}억 · ${deltaHTML(k.yoy)} <span class="muted">(${fmtMonth(k.month)})</span>` : '<span class="muted">키 등록 후 표시</span>';
+    const hot = signals?.korea_sub_top?.[s.id];
+    const monthly = (k ? `${fmtNum(k.value / 1e5, 1)}억 · ${deltaHTML(k.yoy)} <span class="muted">(${fmtMonth(k.month)})</span>` : '<span class="muted">수집 중</span>')
+      + (hot ? `<br><span class="muted">주목</span> ${esc(hot.ko)} ${deltaHTML(hot.g3)}<span class="muted"> 3개월</span>` : '');
     const m = mirror[s.id];
     const us = m ? `${fmtNum(m.value / 1e5, 1)}억${m.yoy != null ? ' · ' + deltaHTML(m.yoy) : ''}<br><span class="muted">점유율 ${fmtPct(m.share, { sign: false })} · HS ${m.hs} · ${fmtMonth(m.month)}</span>` : '<span class="muted">—</span>';
     return `<tr><td><a href="#sectors?s=${s.id}"><b>${esc(s.ko)}</b></a><br><span class="muted">HS ${s.hs.map(h => h.code).join(', ')}</span></td>

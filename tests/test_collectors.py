@@ -149,6 +149,33 @@ class OpenAPI(unittest.TestCase):
             self.assertLessEqual(common.ym_diff(a, b), 11)
 
 
+class SubCategories(unittest.TestCase):
+    def test_hs10_lines_are_kept_with_names(self):
+        store = {'code': '8504', 'start': '2021-01', 'n': 0}
+        kcs_api.ensure(store, 0)
+        rows = [{'hsCode': '8504231000', 'statKor': '용량 10,000kVA 초과 100,000kVA 이하', 'year': '2021.02', 'expDlr': '5000000', 'expWgt': '200000'},
+                {'hsCode': '8504', 'year': '2021.02', 'expDlr': '9000000'},
+                {'hsCode': '', 'year': '총계', 'expDlr': '1'}]
+        kcs_api.record_lines(store, '8504', rows)
+        self.assertEqual(list(store['sub']), ['8504231000'])
+        line = store['sub']['8504231000']
+        self.assertEqual(line['n'], '용량 10,000kVA 초과 100,000kVA 이하')
+        self.assertEqual(line['e'][1], 5000)
+        self.assertEqual(line['w'][1], 200.0)
+        self.assertEqual(len(line['e']), store['n'])
+
+    def test_prefix_series(self):
+        store = {'code': '8504', 'start': '2021-01', 'n': 3, 'exp': [None, 100, 120], 'exp_t': [None, 10, 12],
+                 'sub': {'8504231000': {'n': 'a', 'e': [None, 30, 40], 'w': [None, 3, 4]},
+                         '8504232000': {'n': 'b', 'e': [None, None, 10], 'w': [None, None, 1]},
+                         '8504400000': {'n': 'c', 'e': [None, 70, 70], 'w': [None, 7, 7]}}}
+        exp, wgt = build.prefix_series({'8504': store}, '850423')
+        self.assertEqual(exp, [None, 30, 50])  # month 0 not collected; a missing line counts as zero
+        self.assertEqual(wgt, [None, 3.0, 5.0])
+        self.assertEqual(build.prefix_series({'8504': store}, '8504')[0], [None, 100, 120])
+        self.assertEqual(build.prefix_series({'8504': store}, '8544'), (None, None))
+
+
 class ComtradeMerge(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

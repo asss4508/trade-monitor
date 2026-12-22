@@ -229,6 +229,13 @@ def build_korea_subs(sectors, problems):
                 stores[h['code']] = store
         if not stores or not s.get('subs'):
             continue
+        # Codes the groups split below their own level need their 10-digit lines; until every one
+        # has them the sector stays out, so a half-collected sector never shows a huge 'other'.
+        split = {h['code'] for h in s['hs'] for g in s['subs'] for p in g['hs'] if p.startswith(h['code']) and p != h['code']}
+        waiting = sorted(c for c in split if 'sub' not in stores.get(c, {}))
+        if waiting:
+            print(f"sub-categories: {s['id']} waits for 10-digit lines of {', '.join(waiting)}")
+            continue
         n = max(st['n'] for st in stores.values())
         start = next(iter(stores.values()))['start']
         pad = lambda xs: list(xs) + [None] * (n - len(xs))

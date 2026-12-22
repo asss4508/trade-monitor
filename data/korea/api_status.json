@@ -1,6 +1,6 @@
 {
  "key": true,
- "checked": "2026-12-22T07:20:26+00:00",
+ "checked": "2026-12-22T07:44:22+00:00",
  "apis": {
   "수출입총괄": "ok",
   "품목별 수출입실적": "ok",
@@ -8,7 +8,7 @@
  },
  "ok": true,
  "error": null,
- "codes": 33,
+ "codes": 9,
  "latest": "2026-11",
- "minutes": 40.9
+ "minutes": 23.2
 }

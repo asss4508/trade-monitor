@@ -277,8 +277,11 @@ def main():
             if not fresh and have and age < 7 and not args.only:
                 continue  # up to date; revisions are picked up by the weekly refresh
             months = ym_range(START, end) if fresh else ym_range(ym_add(end, -12), end)
+            # A store collected before the 10-digit lines were kept already has its country series:
+            # fetch only the totals and lines (6 calls instead of about 80).
+            lines_only = 'sub' not in store and bool(store.get('cty')) and not args.full
             try:
-                collect_code(key, code, countries, months, store)
+                collect_code(key, code, [] if lines_only else countries, months, store)
             except KeyError_:
                 raise  # the key itself was refused: stop and report
             except Exception as err:  # one code failing must not stop the others

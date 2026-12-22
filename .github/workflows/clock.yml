@@ -1,0 +1,42 @@
+name: Hourly update clock
+
+# GitHub's cron trigger has not fired reliably for this repository (the same problem
+# market-dashboard handles with its recovery clock). This job stays up for five hours, queues
+# "Update data" about once an hour unless a run is already queued or running, then re-arms itself.
+# The cron below only restarts the clock if the scheduler does fire and the chain was broken.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '41 */4 * * *'
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: trade-monitor-clock
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Queue an update about every hour for five hours
+        run: |
+          end=$((SECONDS + 5 * 3600 - 300))
+          while (( SECONDS < end )); do
+            busy=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow update.yml --limit 20 \
+              --json status --jq '[.[] | select(.status != "completed")] | length' 2>/dev/null || echo 1)
+            if [ "$busy" = "0" ]; then
+              gh workflow run update.yml --repo "$GITHUB_REPOSITORY" --ref main \
+                && echo "$(date -u +%H:%MZ) queued an update" || echo "::warning::could not queue an update"
+            else
+              echo "$(date -u +%H:%MZ) an update is already queued or running"
+            fi
+            sleep 3600
+          done
+      - name: Re-arm the clock
+        run: gh workflow run clock.yml --repo "$GITHUB_REPOSITORY" --ref main

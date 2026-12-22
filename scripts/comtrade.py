@@ -18,6 +18,8 @@ Status: data/comtrade/status.json records when each (month, product, kind) was f
 import argparse
 import datetime as dt
 import json
+import os
+import re
 import sys
 import time
 import urllib.parse
@@ -177,6 +179,8 @@ def main():
     ap.add_argument('--max-calls', type=int, default=95, help='stop after this many calls')
     ap.add_argument('--max-minutes', type=float, default=50)
     ap.add_argument('--plan', action='store_true', help='only print the queue size')
+    ap.add_argument('--quota-wait-minutes', type=float, default=0,
+                    help='when the hourly quota runs out, wait this long at most for it to refill')
     args = ap.parse_args()
 
     products, reporters, partners = config()
@@ -189,14 +193,22 @@ def main():
     print(f'queue: {len(queue)} calls {kinds}', flush=True)
     if args.plan:
         return 0
-    began, calls, exit_code, failures = time.time(), 0, 0, 0
-    for kind, period, chunk in queue:
+    began, calls, exit_code, failures, ok = time.time(), 0, 0, 0, 0
+    pos = 0
+    while pos < len(queue):
+        kind, period, chunk = queue[pos]
         if calls >= args.max_calls or (time.time() - began) / 60 > args.max_minutes:
             break
         try:
             rows = request(period, reporters, chunk, [0] if kind == 'world' else partners)
         except QuotaExceeded as err:
             status['quota'] = {'at': now_iso(), 'message': str(err)[-160:]}
+            m = re.search(r'(\d\d):(\d\d):(\d\d)', str(err))
+            wait = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) + 20 if m else None
+            if wait and wait / 60 <= args.quota_wait_minutes and (time.time() - began + wait) / 60 < args.max_minutes:
+                print(f'quota reached after {calls} calls; waiting {wait // 60} min for it to refill', flush=True)
+                time.sleep(wait)
+                continue  # retry the same call
             print(f'quota reached after {calls} calls: {str(err)[-90:]}', flush=True)
             break
         except FetchError as err:
@@ -204,12 +216,15 @@ def main():
             print(f'{kind} {period} {chunk[0]}: FAILED {str(err)[:160]}', flush=True)
             calls += 1
             failures += 1
+            pos += 1
             if failures >= 2:  # the API is refusing for now; the next scheduled run continues
                 print('two failures in a row; stopping this run', flush=True)
                 break
             continue
         calls += 1
+        ok += 1
         failures = 0
+        pos += 1
         merge(period, rows, chunk, kind, status)
         status['updated'] = now_iso()
         save_json(STATUS, status, compact=False)
@@ -217,7 +232,17 @@ def main():
     save_json(STATUS, status, compact=False)
     left = len(plan(status, products, months))
     print(f'done: {calls} calls in {(time.time() - began) / 60:.1f} min; {left} calls still queued', flush=True)
+    write_outputs(calls=ok, left=left)
     return exit_code
+
+
+def write_outputs(**values):
+    """Hand progress to the workflow (step outputs), which decides whether to chain another run."""
+    target = os.environ.get('GITHUB_OUTPUT')
+    if target:
+        with open(target, 'a', encoding='utf-8') as fh:
+            for k, v in values.items():
+                fh.write(f'{k}={v}\n')
 
 
 if __name__ == '__main__':

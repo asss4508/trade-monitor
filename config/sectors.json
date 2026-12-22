@@ -1,5 +1,5 @@
 {
-  "_note": "Korean export sectors. HS codes follow HS 2022 (Korea's HSK). Stock codes were checked against the KRX KIND listed-company file on 2026-12-22. A 6-digit code narrows a heading where it mixes unrelated products. SSDs are 8523.51 under HS 2022, not 8471. Sub-categories use HS 2022 six-digit subheadings; 8504.21-23 split liquid-dielectric transformers by kVA.",
+  "_note": "Korean export sectors. HS codes follow HS 2022 (Korea's HSK). Stock codes were checked against the KRX KIND listed-company file on 2026-12-22. A 6-digit code narrows a heading where it mixes unrelated products. SSDs are 8523.51 under HS 2022, not 8471. Sub-categories use HS 2022 six-digit subheadings; 8504.21-23 split liquid-dielectric transformers by kVA. KCS's '반도체' item also covers memory modules (8473.30) and discrete devices (8541), so both are in the semiconductor sector.",
   "sectors": [
     {
       "id": "power",
@@ -135,7 +135,15 @@
       "hs": [
         {
           "code": "8542",
-          "ko": "집적회로(메모리 등)"
+          "ko": "집적회로(메모리·프로세서 등)"
+        },
+        {
+          "code": "847330",
+          "ko": "메모리 모듈 등 컴퓨터 부분품"
+        },
+        {
+          "code": "8541",
+          "ko": "개별소자·센서·LED·태양전지"
         },
         {
           "code": "852351",
@@ -179,9 +187,16 @@
       "subs": [
         {
           "id": "memory",
-          "ko": "메모리 반도체",
+          "ko": "메모리 반도체(칩)",
           "hs": [
             "854232"
+          ]
+        },
+        {
+          "id": "module",
+          "ko": "메모리 모듈 등 컴퓨터 부분품",
+          "hs": [
+            "847330"
           ]
         },
         {
@@ -198,6 +213,30 @@
             "854233",
             "854239",
             "854290"
+          ]
+        },
+        {
+          "id": "discrete",
+          "ko": "개별소자·이미지센서·LED",
+          "hs": [
+            "854110",
+            "854121",
+            "854129",
+            "854130",
+            "854141",
+            "854149",
+            "854151",
+            "854159",
+            "854160",
+            "854190"
+          ]
+        },
+        {
+          "id": "solar",
+          "ko": "태양전지·모듈",
+          "hs": [
+            "854142",
+            "854143"
           ]
         },
         {

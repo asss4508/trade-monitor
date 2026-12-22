@@ -296,6 +296,13 @@ def main():
     status.update({'key': True, 'ok': True, 'error': None, 'checked': now_iso(), 'codes': calls_ok,
                    'latest': end, 'minutes': round((time.time() - began) / 60, 1)})
     save_json(status_path, status, compact=False)
+    # Codes still without a complete first collection (no store yet, or no 10-digit lines).
+    left = sum(1 for c in codes if 'sub' not in (load_json(STORE / 'hs' / f'{c}.json') or {}))
+    print(f'done: {calls_ok} codes this run; {left} codes still to collect', flush=True)
+    target = os.environ.get('GITHUB_OUTPUT')
+    if target:
+        with open(target, 'a', encoding='utf-8') as fh:
+            fh.write(f'codes={calls_ok}\nleft={left}\n')
     return 0
 
 

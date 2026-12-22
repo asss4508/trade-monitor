@@ -20,12 +20,12 @@ export async function render(root, params, ctx) {
     <section class="card"><div class="card-head"><div><h2>출처와 갱신 주기</h2></div></div>
       <div class="table-wrap"><table><thead><tr><th>자료</th><th>내용</th><th>최신 기준</th><th>자동 갱신</th><th>원자료</th></tr></thead><tbody>
         <tr><td><b>관세청 수출입 현황(속보)</b></td><td class="wrap">1~10일·1~20일 잠정치, 월간 잠정·확정치. 총괄, 주요 10대 품목·국가(10·20일), 국가·지역별(월간 확정)</td>
-          <td>${latestPress ? esc(releaseLabel(latestPress)) + '<br><span class="muted">' + esc(latestPress.published || '') + ' 발표</span>' : '—'}</td><td>매일 확인(발표일: 1·11·15·21일 전후)</td>
+          <td>${latestPress ? esc(releaseLabel(latestPress)) + '<br><span class="muted">' + esc(latestPress.published || '') + ' 발표</span>' : '—'}</td><td>매시간 확인(발표일: 1·11·15·21일 전후)</td>
           <td><a href="https://www.korea.kr/briefing/pressReleaseList.do?repCode=B00003" target="_blank" rel="noopener">정책브리핑 관세청 보도자료 ↗</a></td></tr>
-        <tr><td><b>관세청 품목별·국가별 수출입실적</b></td><td class="wrap">섹터별 HS 코드의 월간 수출액·중량, 19개 주요국 수출(2021년~)</td>
-          <td>${apiMonths.length ? fmtMonth(apiMonths[apiMonths.length - 1]) : '<span class="muted">인증키 등록 전</span>'}</td><td>매일 확인(매월 15일경 전월분 반영)</td>
+        <tr><td><b>관세청 품목별·국가별 수출입실적</b></td><td class="wrap">섹터별 HS 코드의 월간 수출액·중량(2021년~), 10단위 세부 품목, ${(meta.sectors?.countries || []).length || 19}개 주요국 수출(최근 3년)</td>
+          <td>${apiMonths.length ? fmtMonth(apiMonths[apiMonths.length - 1]) : '<span class="muted">인증키 등록 전</span>'}</td><td>매시간 확인(매월 15일경 전월분 공표 후 반영, 최근 13개월은 매주 재확인)</td>
           <td><a href="https://www.data.go.kr/data/15100475/openapi.do" target="_blank" rel="noopener">공공데이터포털 ↗</a></td></tr>
-        <tr><td><b>UN Comtrade</b></td><td class="wrap">24개 보고국 × 50개 HS4 품목 × 수출입, 상대국 전 세계와 10개국(2021년~)</td>
+        <tr><td><b>UN Comtrade</b></td><td class="wrap">${reporters.length}개 보고국 × ${(meta.products.items || []).length}개 HS4 품목 × 수출입, 상대국 전 세계(2021년~)와 ${Math.max(0, (meta.countries.partners || []).length - 1)}개국(최근 3년)</td>
           <td>${c.world_months ? fmtMonth(c.world_months[1]) : '—'}<br><span class="muted">나라별 시차 다름</span></td><td>매시간 조금씩 수집, 최근 13개월은 매주 재확인</td>
           <td><a href="https://comtradeplus.un.org/" target="_blank" rel="noopener">UN Comtrade ↗</a></td></tr>
       </tbody></table></div></section>

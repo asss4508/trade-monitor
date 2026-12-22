@@ -54,6 +54,8 @@ export async function render(root, params, ctx) {
   await renderMirror(detail.querySelector('#mirror'), code, meta);
 }
 
+const hsDot = h => (h.length > 4 ? h.slice(0, 4) + '.' + h.slice(4) : h);
+
 // Sub-categories (HS 2022 subheadings, e.g. transformers by kVA, cosmetics by type) for the whole sector.
 function renderSubs(card, sector, data, metric, ctx, api) {
   const head = `<div class="card-head"><div><h2>세부 구성 · ${esc(sector.ko)}</h2>
@@ -79,7 +81,7 @@ function renderSubs(card, sector, data, metric, ctx, api) {
       <div><div class="card-head" style="margin:0 0 6px"><h3 style="margin:0">월별 추이(상위 5개)</h3>
         <span class="seg" role="group" aria-label="지표"><button type="button" data-sm="value" aria-pressed="${metric === 'value'}">금액</button><button type="button" data-sm="yoy" aria-pressed="${metric === 'yoy'}">전년 대비</button></span></div><div class="s2"></div></div></div>
     <div class="table-wrap section-gap"><table><thead><tr><th>세부 품목</th><th>HS</th><th class="num">${fmtMonth(months[i])}</th><th class="num">전년 동월 대비</th><th class="num">최근 3개월</th><th class="num">최근 12개월</th><th class="num">비중</th><th class="num">단가(달러/kg)</th></tr></thead><tbody>${
-      rows.map(r => `<tr><td>${esc(r.ko)}</td><td class="muted">${r.hs.map(h => h.length > 4 ? h.slice(0, 4) + '.' + h.slice(4) : h).join(', ')}</td><td class="num">${fmtNum(r.last == null ? null : r.last / 1e5, 2)}억</td><td class="num">${deltaHTML(r.yoy)}</td><td class="num">${deltaHTML(r.g3)}</td><td class="num">${fmtNum(r.v12 / 1e5, 1)}억</td><td class="num">${fmtPct(r.share, { sign: false })}</td><td class="num">${r.uv == null ? '—' : fmtNum(r.uv, r.uv >= 100 ? 0 : 1)}</td></tr>`).join('')}
+      rows.map(r => `<tr><td>${esc(r.ko)}</td><td class="muted" title="${r.hs.map(hsDot).join(', ')}">${r.hs.length > 2 ? `${hsDot(r.hs[0])} 외 ${r.hs.length - 1}개` : r.hs.map(hsDot).join(', ')}</td><td class="num">${fmtNum(r.last == null ? null : r.last / 1e5, 2)}억</td><td class="num">${deltaHTML(r.yoy)}</td><td class="num">${deltaHTML(r.g3)}</td><td class="num">${fmtNum(r.v12 / 1e5, 1)}억</td><td class="num">${fmtPct(r.share, { sign: false })}</td><td class="num">${r.uv == null ? '—' : fmtNum(r.uv, r.uv >= 100 ? 0 : 1)}</td></tr>`).join('')}
       ${other12 > 0 ? `<tr><td class="muted">그 밖의 세부 품목</td><td></td><td class="num muted">${fmtNum((data.other[i] ?? 0) / 1e5, 2)}억</td><td></td><td></td><td class="num muted">${fmtNum(other12 / 1e5, 1)}억</td><td class="num muted">${fmtPct(t12 ? other12 / t12 : null, { sign: false })}</td><td></td></tr>` : ''}
     </tbody></table></div>`;
   barList(card.querySelector('.s1'), [...rows, ...(other12 > 0 ? [{ ko: '그 밖의 세부 품목', v12: other12, share: t12 ? other12 / t12 : null }] : [])].map(r => ({

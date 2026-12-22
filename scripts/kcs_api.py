@@ -144,7 +144,12 @@ def sum_rows(rows, fields):
     return out
 
 
+CTY_MONTHS = 37  # country detail: three years plus one; totals go back to 2021
+
+
 def collect_code(key, code, countries, months, store):
+    ensure(store, store.get('n', 0))  # a code new in HS 2022 (e.g. 8524) answers 2021 with nothing
+    cty_from = months[-1] and ym_add(months[-1], -(CTY_MONTHS - 1))
     for a, b in windows(months[0], months[-1]):
         rows = pick_level(call(key, 'Itemtrade/getItemtradeList', strtYymm=a.replace('-', ''), endYymm=b.replace('-', ''), hsSgn=code), code)
         for period, v in sum_rows(rows, ('expDlr', 'impDlr', 'expWgt')).items():
@@ -155,6 +160,8 @@ def collect_code(key, code, countries, months, store):
             store['exp'][idx] = round(v['expDlr'] / 1000)
             store['imp'][idx] = round(v['impDlr'] / 1000)
             store['exp_t'][idx] = round(v['expWgt'] / 1000, 1)
+        if ym_diff(b, cty_from) > 0:
+            continue  # this window ends before the country-detail period
         # The gateway takes seconds per answer, so the 19 country calls run a few at a time
         # (request starts stay at least 0.25 s apart across threads).
         def by_country(iso):
@@ -189,7 +196,9 @@ def main():
         return 0
     cfg = load_json(CONFIG / 'sectors.json')
     countries = cfg['countries']
-    codes = list(dict.fromkeys(h['code'] for s in cfg['sectors'] for h in s['hs']))
+    # Each sector's lead code first, so every sector shows something early in a backfill.
+    leads = [s['hs'][0]['code'] for s in cfg['sectors']]
+    codes = list(dict.fromkeys(leads + [h['code'] for s in cfg['sectors'] for h in s['hs']]))
     if args.only:
         codes = [c for c in codes if c in args.only.split(',')]
     end = last_complete_month()
@@ -246,7 +255,13 @@ def main():
             if not fresh and have and age < 7 and not args.only:
                 continue  # up to date; revisions are picked up by the weekly refresh
             months = ym_range(START, end) if fresh else ym_range(ym_add(end, -12), end)
-            collect_code(key, code, countries, months, store)
+            try:
+                collect_code(key, code, countries, months, store)
+            except KeyError_:
+                raise  # the key itself was refused: stop and report
+            except Exception as err:  # one code failing must not stop the others
+                print(f'{code}: FAILED {type(err).__name__}: {str(err)[:200]}', flush=True)
+                continue
             store['updated'] = now_iso()
             save_json(path, store)
             calls_ok += 1

@@ -47,15 +47,18 @@ export async function render(root, params, ctx) {
     <section class="card section-gap" id="mirror"></section>`;
   detail.querySelectorAll('[data-hs]').forEach(b => b.addEventListener('click', () => ctx.navigate({ s: sector.id, hs: b.dataset.hs })));
 
-  renderMonthly(detail.querySelector('#monthly'), sector, code, store, countryName);
+  renderMonthly(detail.querySelector('#monthly'), sector, code, store, countryName, meta.korea_api || {});
   renderFlash(detail.querySelector('#flash'), sector, press);
   await renderMirror(detail.querySelector('#mirror'), code, meta);
 }
 
-function renderMonthly(card, sector, code, store, countryName) {
+function renderMonthly(card, sector, code, store, countryName, api) {
   const name = sector.hs.find(h => h.code === code).ko;
   if (!store || !store.exp?.length) {
-    card.innerHTML = `<div class="card-head"><div><h2>월별 수출 · HS ${code} ${esc(name)}</h2><p>관세청 품목별 수출입실적(신고 기준 확정치, 매월 15일경 갱신)</p></div></div>${KEY_HELP}`;
+    const waiting = api.key
+      ? `<div class="callout"><b>인증키가 등록되어 있습니다.</b> ${api.ok === false ? '공공데이터포털 서버에 아직 반영되지 않아 기다리는 중입니다(보통 승인 후 1~2시간). 반영되면 매시간 실행에서 자동으로 채워집니다. 상태는 <a href="#sources">자료·업데이트</a>에서 볼 수 있습니다.' : '첫 수집이 진행 중입니다. 품목이 많아 몇 번의 정시 실행에 걸쳐 채워집니다.'}</div>`
+      : KEY_HELP;
+    card.innerHTML = `<div class="card-head"><div><h2>월별 수출 · HS ${code} ${esc(name)}</h2><p>관세청 품목별 수출입실적(신고 기준 확정치, 매월 15일경 갱신)</p></div></div>${waiting}`;
     return;
   }
   const months = monthsFrom(store.start, store.n);

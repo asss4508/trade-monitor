@@ -59,7 +59,7 @@ function freshness(m) {
   const apiMonth = Object.values(api.codes || {}).filter(Boolean).sort().pop();
   chips.push(apiMonth
     ? `<span class="chip"><span class="dot"></span>품목별 월간 <b>${fmtMonth(apiMonth)}</b></span>`
-    : `<span class="chip"><span class="dot stale"></span>품목별 월간 <b>키 등록 전</b></span>`);
+    : `<span class="chip"><span class="dot stale"></span>품목별 월간 <b>${api.key ? '키 반영 대기' : '키 등록 전'}</b></span>`);
   document.getElementById('fresh').innerHTML = chips.join('');
 }
 

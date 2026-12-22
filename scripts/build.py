@@ -124,7 +124,7 @@ def korea_api_summary(sectors):
             idx = latest_index(store['exp'])
             have[code] = ym_add(store['start'], idx) if idx is not None else None
     return {'key': status.get('key', False), 'ok': status.get('ok'), 'error': status.get('error'),
-            'checked': status.get('checked'), 'codes': have}
+            'checked': status.get('checked'), 'apis': status.get('apis') or {}, 'codes': have}
 
 
 def changelog(old_meta, comtrade, press):

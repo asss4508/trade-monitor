@@ -103,11 +103,17 @@ def _space_out(min_interval):
         _last_call['t'] = time.time()
 
 
+def redact(url):
+    """Never let an API key reach a log or an error message."""
+    return re.sub(r'(?i)((?:serviceKey|subscription-key|apikey|key)=)[^&\s]+', r'\1<hidden>', url)
+
+
 def http_get(url, *, headers=None, timeout=90, retries=8, min_interval=0.0, binary=False):
     """GET with polite spacing, 429 handling (honours 'Try again in N seconds') and 5xx backoff."""
     hdrs = {'User-Agent': USER_AGENT}
     hdrs.update(headers or {})
     delay = 2.0
+    shown = redact(url)[:160]
     for attempt in range(retries):
         _space_out(min_interval)
         try:
@@ -125,9 +131,9 @@ def http_get(url, *, headers=None, timeout=90, retries=8, min_interval=0.0, bina
                 time.sleep(delay)
                 delay = min(delay * 2, 60)
                 continue
-            raise FetchError(f'HTTP {err.code} for {url[:160]}: {text[:200]}') from err
+            raise FetchError(f'HTTP {err.code} for {shown}: {text[:400]}') from None
         except (urllib.error.URLError, TimeoutError, ConnectionError):
             time.sleep(delay)
             delay = min(delay * 2, 60)
             continue
-    raise FetchError(f'gave up after {retries} attempts: {url[:160]}')
+    raise FetchError(f'gave up after {retries} attempts: {shown}')

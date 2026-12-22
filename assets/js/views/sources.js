@@ -46,7 +46,10 @@ export async function render(root, params, ctx) {
 
     <section class="card section-gap"><div class="card-head"><div><h2>공공데이터포털 인증키</h2></div></div>${
       api.key && api.ok ? `<p>인증키가 등록되어 품목별 월간 자료를 받고 있습니다. 마지막 확인 ${esc((api.checked || '').slice(0, 16).replace('T', ' '))} UTC.</p>`
-      : api.key && api.ok === false ? `<div class="callout"><b>인증키가 거절되었습니다.</b> ${esc(api.error || '')}<br>세 API의 활용신청 승인 여부와, 저장한 키가 '일반 인증키(Decoding)'인지 확인하세요.</div>`
+      : api.key && api.ok === false ? `<div class="callout"><b>인증키는 등록되었지만 아직 일부 API가 응답하지 않습니다.</b>
+          ${Object.keys(api.apis || {}).length ? `<div class="table-wrap" style="margin:8px 0;background:var(--surface)"><table><tbody>${Object.entries(api.apis).map(([name, st]) => `<tr><td>${esc(name)}</td><td>${st === 'ok' ? '정상' : esc(st)}</td></tr>`).join('')}</tbody></table></div>` : esc(api.error || '')}
+          'SERVICE_KEY_IS_NOT_REGISTERED_ERROR'는 활용신청 승인 직후 1~2시간 동안 흔히 나타나며, 서버에 반영되면 매시간 실행에서 자동으로 수집을 시작합니다. 몇 시간 뒤에도 같다면 마이페이지에서 세 API가 모두 '승인' 상태인지 확인하세요.
+          <br><span class="muted">마지막 확인 ${esc((api.checked || '').slice(0, 16).replace('T', ' '))} UTC</span></div>`
       : `<div class="callout"><b>아직 인증키가 없습니다.</b> 섹터 트래커의 품목별 월간 수출은 키를 등록하면 자동으로 채워집니다.
         <ol><li><a href="https://www.data.go.kr" target="_blank" rel="noopener">data.go.kr</a> 로그인 후 '관세청_품목별 수출입실적(GW)', '관세청_품목별 국가별 수출입실적(GW)', '관세청_수출입총괄(GW)'을 각각 활용신청합니다.</li>
         <li>마이페이지에서 '일반 인증키(Decoding)'를 복사합니다.</li>

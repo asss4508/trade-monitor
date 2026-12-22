@@ -71,7 +71,17 @@ LOG = {'shown': set()}
 
 def call(key, path, **params):
     query = '&'.join(f'{k}={v}' for k, v in params.items())
-    text = http_get(f'{BASE}/{path}?serviceKey={key}&{query}', min_interval=0.25, timeout=60)
+    try:
+        text = http_get(f'{BASE}/{path}?serviceKey={key}&{query}', min_interval=0.25, timeout=60)
+    except FetchError as err:
+        # The gateway answers key problems with HTTP 401/403 and an XML reason.
+        msg = str(err)
+        reason = re.search(r'<errMsg>(.*?)</errMsg>', msg)
+        detail = re.search(r'<returnAuthMsg>(.*?)</returnAuthMsg>', msg)
+        if reason or ' 401 ' in msg or ' 403 ' in msg:
+            raise KeyError_(f"{reason.group(1) if reason else 'HTTP 401/403'}"
+                            f"{' · ' + detail.group(1) if detail else ''}") from None
+        raise
     rows = parse_items(text)
     total = re.search(r'<totalCount>(\d+)</totalCount>', text)
     if total and int(total.group(1)) > len(rows):
@@ -178,6 +188,26 @@ def main():
         codes = [c for c in codes if c in args.only.split(',')]
     end = last_complete_month()
     began, calls_ok = time.time(), 0
+    # One light call per API, so the site can say which approval is missing.
+    probe = ym_add(end, -1).replace('-', '')
+    checks = {}
+    for name, path, extra in (('수출입총괄', 'Newtrade/getNewtradeList', {}),
+                              ('품목별 수출입실적', 'Itemtrade/getItemtradeList', {'hsSgn': '8542'}),
+                              ('품목별 국가별 수출입실적', 'nitemtrade/getNitemtradeList', {'hsSgn': '8542', 'cntyCd': 'US'})):
+        try:
+            call(key, path, strtYymm=probe, endYymm=probe, **extra)
+            checks[name] = 'ok'
+        except KeyError_ as err:
+            checks[name] = str(err)
+        except FetchError as err:
+            checks[name] = '응답 오류: ' + str(err)[:120]
+    status['apis'] = checks
+    print('API check: ' + ', '.join(f'{k}={v}' for k, v in checks.items()), flush=True)
+    if any(v != 'ok' for v in checks.values()):
+        status.update({'key': True, 'ok': False, 'checked': now_iso(),
+                       'error': '; '.join(f'{k}: {v}' for k, v in checks.items() if v != 'ok')})
+        save_json(status_path, status, compact=False)
+        return 0
     try:
         # A cheap probe first: which month has KCS published? Everything else depends on it.
         total_path = STORE / 'total.json'

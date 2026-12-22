@@ -148,6 +148,17 @@ class OpenAPI(unittest.TestCase):
         for a, b in w:
             self.assertLessEqual(common.ym_diff(a, b), 11)
 
+    def test_published_month_without_a_row_is_zero_trade(self):
+        store = {'code': '8905', 'start': '2021-01', 'n': 0}
+        kcs_api.ensure(store, 5)
+        store['exp'][:] = [None, 10, None, 7, None]  # first figure 2021-02; 2021-03 had no row
+        months = ['2021-01', '2021-02', '2021-03', '2021-04', '2021-05']
+        self.assertEqual(kcs_api.fill_quiet_months(store, months, '2021-04'), 1)
+        # Before the first figure (code may not exist yet) and after the published month: unknown.
+        self.assertEqual(store['exp'], [None, 10, 0, 7, None])
+        self.assertEqual((store['imp'][2], store['exp_t'][2]), (0, 0.0))
+        self.assertEqual(kcs_api.fill_quiet_months(store, months, None), 0)
+
 
 class SubCategories(unittest.TestCase):
     def test_hs10_lines_are_kept_with_names(self):

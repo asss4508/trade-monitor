@@ -167,7 +167,27 @@ def sum_rows(rows, fields):
 CTY_MONTHS = 37  # country detail: three years plus one; totals go back to 2021
 
 
-def collect_code(key, code, countries, months, store):
+def fill_quiet_months(store, months, published):
+    """KCS answers a month without any trade for a code (a drilling platform month, say) with no
+    row at all. For months that were asked for and are published, from the code's first figure
+    on, that means 0, not None ('not collected'), so sector totals and shares stay whole.
+    Months before the first figure stay None: the code may not have existed yet (HS 2022)."""
+    first = next((t for t, v in enumerate(store.get('exp') or []) if v is not None), None)
+    if first is None or not published:
+        return 0
+    top = ym_diff(store['start'], published)
+    filled = 0
+    for m in months:
+        t = ym_diff(store['start'], m)
+        if first <= t <= top:
+            ensure(store, t + 1)
+            if store['exp'][t] is None:
+                store['exp'][t], store['imp'][t], store['exp_t'][t] = 0, store['imp'][t] or 0, 0.0
+                filled += 1
+    return filled
+
+
+def collect_code(key, code, countries, months, store, published=None):
     ensure(store, store.get('n', 0))  # a code new in HS 2022 (e.g. 8524) answers 2021 with nothing
     cty_from = months[-1] and ym_add(months[-1], -(CTY_MONTHS - 1))
     for a, b in windows(months[0], months[-1]):
@@ -200,6 +220,7 @@ def collect_code(key, code, countries, months, store):
                 ensure(store, idx + 1)
                 series = store['cty'][iso]
                 series[idx] = round(v['expDlr'] / 1000)
+    fill_quiet_months(store, months, published)
 
 
 def main():
@@ -265,6 +286,15 @@ def main():
         total['updated'] = now_iso()
         save_json(total_path, total)
         published = next((ym_add(START, i) for i in range(len(total['exp']) - 1, -1, -1) if total['exp'][i]), None)
+        # Repair stores saved before quiet months were recorded: gaps inside the collected range.
+        for code in codes:
+            path = STORE / 'hs' / f'{code}.json'
+            store = load_json(path)
+            if store and store.get('exp'):
+                last = max((t for t, v in enumerate(store['exp']) if v is not None), default=-1)
+                inside = [ym_add(store['start'], t) for t in range(last + 1)]
+                if fill_quiet_months(store, inside, published):
+                    save_json(path, store)
         for code in codes:
             if (time.time() - began) / 60 > args.max_minutes:
                 print(f'time budget reached; {code} and later codes continue next run', flush=True)
@@ -281,7 +311,7 @@ def main():
             # fetch only the totals and lines (6 calls instead of about 80).
             lines_only = 'sub' not in store and bool(store.get('cty')) and not args.full
             try:
-                collect_code(key, code, [] if lines_only else countries, months, store)
+                collect_code(key, code, [] if lines_only else countries, months, store, published)
             except KeyError_:
                 raise  # the key itself was refused: stop and report
             except Exception as err:  # one code failing must not stop the others

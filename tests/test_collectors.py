@@ -164,16 +164,33 @@ class SubCategories(unittest.TestCase):
         self.assertEqual(line['w'][1], 200.0)
         self.assertEqual(len(line['e']), store['n'])
 
-    def test_prefix_series(self):
+    def test_group_series(self):
         store = {'code': '8504', 'start': '2021-01', 'n': 3, 'exp': [None, 100, 120], 'exp_t': [None, 10, 12],
                  'sub': {'8504231000': {'n': 'a', 'e': [None, 30, 40], 'w': [None, 3, 4]},
                          '8504232000': {'n': 'b', 'e': [None, None, 10], 'w': [None, None, 1]},
                          '8504400000': {'n': 'c', 'e': [None, 70, 70], 'w': [None, 7, 7]}}}
-        exp, wgt = build.prefix_series({'8504': store}, '850423')
-        self.assertEqual(exp, [None, 30, 50])  # month 0 not collected; a missing line counts as zero
-        self.assertEqual(wgt, [None, 3.0, 5.0])
-        self.assertEqual(build.prefix_series({'8504': store}, '8504')[0], [None, 100, 120])
-        self.assertEqual(build.prefix_series({'8504': store}, '8544'), (None, None))
+        whole = {'code': '8544', 'start': '2021-01', 'n': 3, 'exp': [5, 6, 7], 'exp_t': [1, 1, 1]}
+        groups = [{'id': 'big', 'hs': ['850423']}, {'id': 'conv', 'hs': ['850440']},
+                  {'id': 'cable', 'hs': ['8544']}, {'id': 'none', 'hs': ['850490']}]
+        got = build.group_series({'8504': store, '8544': whole}, groups, 3)
+        self.assertEqual(got['big'], ([None, 30, 50], [None, 3.0, 5.0]))  # month 0 not collected; a missing line is zero
+        self.assertEqual(got['conv'][0], [None, 70, 70])
+        self.assertEqual(got['cable'][0], [5, 6, 7])  # a code no group splits counts whole
+        self.assertNotIn('none', got)  # no line matches
+        # A narrower prefix wins; the broad one keeps the rest, and nothing is counted twice.
+        nested = [{'id': 'a', 'hs': ['8504231000']}, {'id': 'rest', 'hs': ['8504']}]
+        got = build.group_series({'8504': store}, nested, 3)
+        self.assertEqual(got['a'][0], [None, 30, 40])
+        self.assertEqual(got['rest'][0], [None, 70, 80])
+        self.assertEqual([x + y for x, y in zip(got['a'][0][1:], got['rest'][0][1:])], store['exp'][1:])
+        # A 10-digit code that only exists from a later HSK edition has no history (None), not zeros.
+        late = {'code': '2841', 'start': '2021-01', 'n': 3, 'exp': [50, 60, 70], 'exp_t': [1, 1, 1],
+                'sub': {'2841909000': {'n': 'old other', 'e': [50, None, None], 'w': [1, None, None]},
+                        '2841909020': {'n': 'NCM', 'e': [None, 40, 45], 'w': [None, 1, 1]},
+                        '2841909090': {'n': 'new other', 'e': [None, 20, 25], 'w': [None, 0, 0]}}}
+        got = build.group_series({'2841': late}, [{'id': 'ncm', 'hs': ['2841909020']}, {'id': 'rest', 'hs': ['2841']}], 3)
+        self.assertEqual(got['ncm'][0], [None, 40, 45])
+        self.assertEqual(got['rest'][0], [50, 20, 25])
 
 
 class ComtradeMerge(unittest.TestCase):

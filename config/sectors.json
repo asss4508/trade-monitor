@@ -1,5 +1,5 @@
 {
-  "_note": "Korean export sectors. HS codes follow HS 2022 (Korea's HSK). Stock codes were checked against the KRX KIND listed-company file on 2026-12-22. A 6-digit code narrows a heading where it mixes unrelated products. SSDs are 8523.51 under HS 2022, not 8471. Sub-categories use HS 2022 six-digit subheadings; 8504.21-23 split liquid-dielectric transformers by kVA. KCS's '반도체' item also covers memory modules (8473.30) and discrete devices (8541), so both are in the semiconductor sector.",
+  "_note": "Korean export sectors. HS codes follow HS 2022 (Korea's HSK). Stock codes were checked against the KRX KIND listed-company file on 2026-12-22. A 6-digit code narrows a heading where it mixes unrelated products. SSDs are 8523.51 under HS 2022, not 8471. Sub-categories use HS 2022 six-digit subheadings or KCS 10-digit HSK lines; each 10-digit line goes to the group with the longest matching prefix, so a broad prefix listed after narrow ones collects the rest. 8504.21-23 split liquid-dielectric transformers by kVA. KCS's '반도체' item also covers memory modules (8473.30) and discrete devices (8541), so both are in the semiconductor sector.",
   "sectors": [
     {
       "id": "power",
@@ -186,15 +186,43 @@
       ],
       "subs": [
         {
-          "id": "memory",
-          "ko": "메모리 반도체(칩)",
+          "id": "memory_dram",
+          "ko": "D램",
+          "hs": [
+            "8542321010"
+          ]
+        },
+        {
+          "id": "memory_mcp",
+          "ko": "복합구조칩(MCP·HBM 등)",
+          "hs": [
+            "8542323000"
+          ]
+        },
+        {
+          "id": "memory_nand",
+          "ko": "낸드 플래시",
+          "hs": [
+            "8542321030"
+          ]
+        },
+        {
+          "id": "memory_mco",
+          "ko": "복합부품 메모리(MCO)",
+          "hs": [
+            "85423240"
+          ]
+        },
+        {
+          "id": "memory_other",
+          "ko": "기타 메모리(S램 등)",
           "hs": [
             "854232"
           ]
         },
         {
           "id": "module",
-          "ko": "메모리 모듈 등 컴퓨터 부분품",
+          "ko": "D램 모듈 등 컴퓨터 부분품",
           "hs": [
             "847330"
           ]
@@ -317,6 +345,14 @@
           ]
         },
         {
+          "id": "telecom_parts",
+          "ko": "통신기기 부품·안테나",
+          "hs": [
+            "851771",
+            "851779"
+          ]
+        },
+        {
           "id": "network",
           "ko": "통신 네트워크 장비",
           "hs": [
@@ -326,16 +362,26 @@
           ]
         },
         {
-          "id": "telecom_parts",
-          "ko": "통신기기 부품·안테나",
+          "id": "oled_mobile",
+          "ko": "OLED 모듈(스마트폰 등 통신기기용)",
           "hs": [
-            "851771",
-            "851779"
+            "8524122000",
+            "8524922000"
           ]
         },
         {
-          "id": "oled",
-          "ko": "OLED 디스플레이 모듈",
+          "id": "oled_it",
+          "ko": "OLED 모듈(노트북·모니터용)",
+          "hs": [
+            "8524121000",
+            "8524124000",
+            "8524921000",
+            "8524924000"
+          ]
+        },
+        {
+          "id": "oled_other",
+          "ko": "OLED 모듈(TV용·기타)",
           "hs": [
             "852412",
             "852492"
@@ -350,8 +396,15 @@
           ]
         },
         {
+          "id": "cam_parts",
+          "ko": "카메라 부분품(카메라모듈 등)",
+          "hs": [
+            "8529903020"
+          ]
+        },
+        {
           "id": "camera",
-          "ko": "카메라모듈 등 카메라",
+          "ko": "카메라(완제품)",
           "hs": [
             "852581",
             "852582",
@@ -361,7 +414,7 @@
         },
         {
           "id": "av_parts",
-          "ko": "영상·방송기기 부분품",
+          "ko": "영상·방송기기 부분품(기타)",
           "hs": [
             "8529"
           ]
@@ -406,8 +459,22 @@
       "tenday": [],
       "subs": [
         {
-          "id": "liion",
-          "ko": "리튬이온 축전지",
+          "id": "liion_ess",
+          "ko": "리튬이온 축전지(ESS용)",
+          "hs": [
+            "8507603000"
+          ]
+        },
+        {
+          "id": "liion_ev",
+          "ko": "리튬이온 축전지(전기차용)",
+          "hs": [
+            "8507602000"
+          ]
+        },
+        {
+          "id": "liion_other",
+          "ko": "리튬이온 축전지(기타)",
           "hs": [
             "850760"
           ]
@@ -431,10 +498,24 @@
           ]
         },
         {
-          "id": "cathode",
-          "ko": "양극재 등 금속산화물염",
+          "id": "ncm",
+          "ko": "NCM 양극재",
           "hs": [
-            "284190"
+            "2841909020"
+          ]
+        },
+        {
+          "id": "nca",
+          "ko": "NCA 양극재",
+          "hs": [
+            "2841909030"
+          ]
+        },
+        {
+          "id": "cathode_other",
+          "ko": "기타 금속산화물염",
+          "hs": [
+            "2841"
           ]
         }
       ]
@@ -468,7 +549,7 @@
       "subs": [
         {
           "id": "ice",
-          "ko": "내연기관차(가솔린·디젤)",
+          "ko": "내연기관 신차(가솔린·디젤)",
           "hs": [
             "870321",
             "870322",
@@ -481,7 +562,7 @@
         },
         {
           "id": "hev",
-          "ko": "하이브리드(비충전식)",
+          "ko": "하이브리드 신차",
           "hs": [
             "870340",
             "870350"
@@ -489,7 +570,7 @@
         },
         {
           "id": "phev",
-          "ko": "플러그인 하이브리드",
+          "ko": "플러그인 하이브리드 신차",
           "hs": [
             "870360",
             "870370"
@@ -497,14 +578,35 @@
         },
         {
           "id": "bev",
-          "ko": "전기차",
+          "ko": "전기차 신차",
           "hs": [
             "870380"
           ]
         },
         {
+          "id": "used",
+          "ko": "중고차(모든 동력원)",
+          "hs": [
+            "8703218000",
+            "8703228000",
+            "8703231020",
+            "8703239020",
+            "8703241020",
+            "8703249020",
+            "8703318000",
+            "8703321020",
+            "8703329020",
+            "8703338000",
+            "8703402000",
+            "8703502000",
+            "8703602000",
+            "8703702000",
+            "8703802000"
+          ]
+        },
+        {
           "id": "other_car",
-          "ko": "기타 승용차",
+          "ko": "기타 승용차(골프카·설상차 등)",
           "hs": [
             "870310",
             "870390"
@@ -752,8 +854,15 @@
           ]
         },
         {
+          "id": "tank",
+          "ko": "전차",
+          "hs": [
+            "8710001000"
+          ]
+        },
+        {
           "id": "armored",
-          "ko": "전차·장갑차",
+          "ko": "장갑차·전차 부분품",
           "hs": [
             "8710"
           ]
@@ -763,6 +872,13 @@
           "ko": "항공기·헬기",
           "hs": [
             "8802"
+          ]
+        },
+        {
+          "id": "space",
+          "ko": "인공위성·발사체",
+          "hs": [
+            "880260"
           ]
         },
         {
@@ -823,14 +939,14 @@
       "subs": [
         {
           "id": "toxin",
-          "ko": "보툴리눔 톡신 등",
+          "ko": "보툴리눔 톡신 등 독소",
           "hs": [
-            "300249"
+            "3002491000"
           ]
         },
         {
           "id": "diagnostic",
-          "ko": "진단·영상 의료기기",
+          "ko": "진단·영상 의료기기(초음파 등)",
           "hs": [
             "901811",
             "901812",
@@ -858,8 +974,18 @@
           ]
         },
         {
+          "id": "laser",
+          "ko": "레이저 의료·미용기기",
+          "hs": [
+            "9018501010",
+            "9018902010",
+            "9018908010",
+            "9018908110"
+          ]
+        },
+        {
           "id": "med_other",
-          "ko": "기타 의료·미용 기기",
+          "ko": "기타 의료·미용기기",
           "hs": [
             "901850",
             "901890"
@@ -867,10 +993,22 @@
         },
         {
           "id": "implant",
-          "ko": "치과 보철·임플란트",
+          "ko": "치과용 임플란트·보철",
           "hs": [
             "902121",
             "902129"
+          ]
+        },
+        {
+          "id": "ortho",
+          "ko": "스텐트·인공관절·보청기 등",
+          "hs": [
+            "902110",
+            "902131",
+            "902139",
+            "902140",
+            "902150",
+            "902190"
           ]
         }
       ]
@@ -967,18 +1105,26 @@
       "subs": [
         {
           "id": "skincare",
-          "ko": "기초화장품(스킨케어·선케어 등)",
+          "ko": "기초화장품",
           "hs": [
-            "330499"
+            "3304991000"
           ]
         },
         {
           "id": "makeup",
-          "ko": "색조화장품(립·아이·파우더)",
+          "ko": "색조화장품(립·아이·파우더·베이스)",
           "hs": [
             "330410",
             "330420",
-            "330491"
+            "330491",
+            "3304992000"
+          ]
+        },
+        {
+          "id": "cos_other",
+          "ko": "기타 화장품(3304.99 기타·어린이용)",
+          "hs": [
+            "330499"
           ]
         },
         {
@@ -989,8 +1135,15 @@
           ]
         },
         {
-          "id": "hair",
-          "ko": "헤어 제품(샴푸 등)",
+          "id": "shampoo",
+          "ko": "샴푸",
+          "hs": [
+            "330510"
+          ]
+        },
+        {
+          "id": "hair_other",
+          "ko": "헤어 컨디셔너·염모제 등",
           "hs": [
             "3305"
           ]
@@ -1148,7 +1301,7 @@
       "subs": [
         {
           "id": "ldpe",
-          "ko": "저밀도 PE(LDPE)",
+          "ko": "LDPE 등 저밀도 PE(3901.10)",
           "hs": [
             "390110"
           ]
@@ -1162,7 +1315,7 @@
         },
         {
           "id": "lldpe",
-          "ko": "선형저밀도 PE(LLDPE 등)",
+          "ko": "LLDPE·POE 등 에틸렌-알파올레핀 공중합체",
           "hs": [
             "390140"
           ]
@@ -1172,6 +1325,13 @@
           "ko": "EVA",
           "hs": [
             "390130"
+          ]
+        },
+        {
+          "id": "pe_other",
+          "ko": "기타 에틸렌 중합체",
+          "hs": [
+            "390190"
           ]
         },
         {

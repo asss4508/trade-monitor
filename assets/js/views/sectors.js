@@ -54,12 +54,12 @@ export async function render(root, params, ctx) {
   await renderMirror(detail.querySelector('#mirror'), code, meta);
 }
 
-const hsDot = h => (h.length > 4 ? h.slice(0, 4) + '.' + h.slice(4) : h);
+const hsDot = h => (h.length > 6 ? `${h.slice(0, 4)}.${h.slice(4, 6)}-${h.slice(6)}` : h.length > 4 ? h.slice(0, 4) + '.' + h.slice(4) : h);
 
 // Sub-categories (HS 2022 subheadings, e.g. transformers by kVA, cosmetics by type) for the whole sector.
 function renderSubs(card, sector, data, metric, ctx, api) {
   const head = `<div class="card-head"><div><h2>세부 구성 · ${esc(sector.ko)}</h2>
-    <p>HS 6자리 세부 분류로 나눈 수출입니다(관세청 품목별 수출실적의 10단위 품목을 합산). 그룹 정의는 아래 표의 HS 코드를 보세요.</p></div><span class="x"></span></div>`;
+    <p>HS 6자리 소호와 관세청 10단위 품목(HSK)으로 나눈 수출입니다. 그룹 정의는 아래 표의 HS 코드를 보세요. 2022년 HS 개정으로 새로 생긴 코드는 그해부터 집계됩니다.</p></div><span class="x"></span></div>`;
   const ready = data && data.groups.some(g => g.hs.some(h => h.length > 4));
   if (!data || !ready) {
     card.innerHTML = head + (api.key
@@ -75,7 +75,8 @@ function renderSubs(card, sector, data, metric, ctx, api) {
     const w12 = sumWindow((g.wgt || []).map(v => v ?? 0), i, 12);
     return { ...g, v12, share: t12 ? v12 / t12 : null, yoy: growth(g.exp, i), g3: growth(g.exp, i, 3), g12: growth(g.exp, i, 12), uv: w12 ? v12 / w12 : null, last: g.exp[i] };
   }).sort((a, b) => b.v12 - a.v12);
-  const other12 = sumWindow(data.other.map(v => v ?? 0), i, 12);
+  const otherRaw = sumWindow(data.other.map(v => v ?? 0), i, 12);
+  const other12 = otherRaw > t12 * 0.0005 ? otherRaw : 0; // hide a rounding remainder
   card.innerHTML = head + `
     <div class="grid g2"><div><h3>최근 12개월 수출 비중 · ${fmtMonth(months[Math.max(0, i - 11)])}–${fmtMonth(months[i])}</h3><div class="s1"></div></div>
       <div><div class="card-head" style="margin:0 0 6px"><h3 style="margin:0">월별 추이(상위 5개)</h3>

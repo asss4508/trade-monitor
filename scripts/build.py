@@ -212,24 +212,50 @@ def build_signals(products_cfg, sectors, start):
             **korea_hs_signals(sectors)}
 
 
-def prefix_series(stores, prefix):
-    """Monthly exports and tonnes for an HS prefix. A prefix equal to a collected code uses that
-    code's totals; a longer one adds the code's 10-digit lines (a missing line = no exports that
-    month, as long as the code itself was collected for the month)."""
+def group_series(stores, groups, n):
+    """Monthly exports and tonnes per sub-category: {group id: (exp, wgt)}.
+
+    A prefix equal to a collected code takes that code's totals. Inside a code that the groups
+    split, every 10-digit line goes to the group with the longest prefix that matches it, so a
+    broad prefix ('854232', other memory) collects whatever narrower ones ('8542321010', DRAM)
+    leave, and no line is ever counted twice. A missing line counts as zero for any month the
+    code itself was collected; months the code was not collected stay None."""
+    pairs = [(p, g['id']) for g in groups for p in g['hs']]
+    parts = {g['id']: [] for g in groups}
+    lined = set()  # groups built from 10-digit lines
+    pad = lambda xs: list(xs) + [None] * (n - len(xs))
     for code, store in stores.items():
-        if prefix == code:
-            return store['exp'], store.get('exp_t') or [None] * store['n']
-        if prefix.startswith(code) and store.get('sub'):
-            lines = [line for hs10, line in store['sub'].items() if hs10.startswith(prefix)]
-            exp, wgt = [], []
-            for t in range(store['n']):
-                if store['exp'][t] is None:
-                    exp.append(None); wgt.append(None)
-                    continue
-                exp.append(sum((line['e'][t] or 0) for line in lines if t < len(line['e'])))
-                wgt.append(round(sum((line['w'][t] or 0) for line in lines if t < len(line['w'])), 1))
-            return exp, wgt
-    return None, None
+        mine = [(p, gid) for p, gid in pairs if p.startswith(code)]
+        if not mine:
+            continue
+        collected = pad(store['exp'])
+        if all(p == code for p, _ in mine):  # the whole code is one group
+            parts[mine[0][1]].append((collected, pad(store.get('exp_t') or [])))
+            continue
+        acc = {}
+        for hs10, line in (store.get('sub') or {}).items():
+            best = max((pg for pg in mine if hs10.startswith(pg[0])), key=lambda pg: len(pg[0]), default=None)
+            if best is None:
+                continue
+            e, w = acc.setdefault(best[1], ([0] * n, [0.0] * n))
+            for t in range(min(n, len(line['e']))):
+                e[t] += line['e'][t] or 0
+                w[t] += line['w'][t] or 0
+        for gid, (e, w) in acc.items():
+            lined.add(gid)
+            parts[gid].append(([None if collected[t] is None else e[t] for t in range(n)],
+                               [None if collected[t] is None else round(w[t], 1) for t in range(n)]))
+    out = {}
+    for gid, ps in parts.items():
+        if not ps:
+            continue
+        exp = [None if any(e[t] is None for e, _ in ps) else sum(e[t] for e, _ in ps) for t in range(n)]
+        wgt = [None if any(w[t] is None for _, w in ps) else round(sum(w[t] for _, w in ps), 1) for t in range(n)]
+        if gid in lined:  # a 10-digit code new in a later HSK edition (e.g. NCM cathodes from 2022)
+            first = next((t for t, v in enumerate(exp) if v), n)  # has no history: unknown, not zero
+            exp[:first], wgt[:first] = [None] * first, [None] * first
+        out[gid] = (exp, wgt)
+    return out
 
 
 def build_korea_subs(sectors, problems):
@@ -254,15 +280,9 @@ def build_korea_subs(sectors, problems):
         n = max(st['n'] for st in stores.values())
         start = next(iter(stores.values()))['start']
         pad = lambda xs: list(xs) + [None] * (n - len(xs))
-        groups = []
-        for g in s['subs']:
-            parts = [prefix_series(stores, p) for p in g['hs']]
-            parts = [(pad(e), pad(w)) for e, w in parts if e is not None]
-            if not parts:
-                continue
-            exp = [None if any(e[t] is None for e, _ in parts) else sum(e[t] for e, _ in parts) for t in range(n)]
-            wgt = [None if any(w[t] is None for _, w in parts) else round(sum(w[t] for _, w in parts), 1) for t in range(n)]
-            groups.append({'id': g['id'], 'ko': g['ko'], 'hs': g['hs'], 'exp': exp, 'wgt': wgt, 'complete': len(parts) == len(g['hs'])})
+        series = group_series(stores, s['subs'], n)
+        groups = [{'id': g['id'], 'ko': g['ko'], 'hs': g['hs'], 'exp': series[g['id']][0], 'wgt': series[g['id']][1]}
+                  for g in s['subs'] if g['id'] in series]
         total = [None if any(pad(st['exp'])[t] is None for st in stores.values()) else sum(pad(st['exp'])[t] for st in stores.values()) for t in range(n)]
         other = [None if total[t] is None or any(g['exp'][t] is None for g in groups) else max(0, total[t] - sum(g['exp'][t] for g in groups)) for t in range(n)]
         over = next((t for t in range(n)  # groups must never add up to more than the codes they come from

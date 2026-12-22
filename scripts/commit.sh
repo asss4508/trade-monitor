@@ -15,6 +15,7 @@ for attempt in 1 2 3 4 5; do
   if git pull --rebase -q origin main && git push -q origin HEAD:main; then
     exit 0
   fi
+  git rebase --abort 2>/dev/null || true  # leave no half-done rebase behind for the next attempt
   sleep $((attempt * 5))
 done
 exit 1

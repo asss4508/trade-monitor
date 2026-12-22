@@ -1,0 +1,289 @@
+{
+  "_note": "HS4 items tracked in the global explorer. Korean names are plain-language summaries of the HS headings, not legal descriptions.",
+  "groups": [
+    {
+      "id": "ai",
+      "ko": "AI·반도체"
+    },
+    {
+      "id": "power",
+      "ko": "전력·전기설비"
+    },
+    {
+      "id": "cooling",
+      "ko": "냉각·기계부품"
+    },
+    {
+      "id": "materials",
+      "ko": "소재·화학·철강"
+    },
+    {
+      "id": "battery",
+      "ko": "배터리"
+    },
+    {
+      "id": "auto",
+      "ko": "자동차"
+    },
+    {
+      "id": "heavy",
+      "ko": "조선·방산·건설기계"
+    },
+    {
+      "id": "consumer",
+      "ko": "소비재·바이오"
+    }
+  ],
+  "items": [
+    {
+      "hs": "8471",
+      "ko": "컴퓨터·서버·SSD",
+      "group": "ai"
+    },
+    {
+      "hs": "8473",
+      "ko": "컴퓨터 부분품",
+      "group": "ai"
+    },
+    {
+      "hs": "8486",
+      "ko": "반도체·디스플레이 제조장비",
+      "group": "ai"
+    },
+    {
+      "hs": "8517",
+      "ko": "통신·네트워크 장비",
+      "group": "ai"
+    },
+    {
+      "hs": "8541",
+      "ko": "개별 반도체·태양광 소자·LED",
+      "group": "ai"
+    },
+    {
+      "hs": "8542",
+      "ko": "집적회로(메모리·로직)",
+      "group": "ai"
+    },
+    {
+      "hs": "8534",
+      "ko": "인쇄회로기판(PCB)",
+      "group": "ai"
+    },
+    {
+      "hs": "8532",
+      "ko": "커패시터(MLCC 등)",
+      "group": "ai"
+    },
+    {
+      "hs": "8533",
+      "ko": "저항기",
+      "group": "ai"
+    },
+    {
+      "hs": "8524",
+      "ko": "평판 디스플레이 모듈(OLED·LCD)",
+      "group": "ai"
+    },
+    {
+      "hs": "8525",
+      "ko": "카메라·송신기기(카메라모듈)",
+      "group": "ai"
+    },
+    {
+      "hs": "8528",
+      "ko": "모니터·프로젝터·TV",
+      "group": "ai"
+    },
+    {
+      "hs": "8529",
+      "ko": "방송·영상기기 부분품",
+      "group": "ai"
+    },
+    {
+      "hs": "8504",
+      "ko": "변압기·전력변환기",
+      "group": "power"
+    },
+    {
+      "hs": "8544",
+      "ko": "전선·케이블·광케이블",
+      "group": "power"
+    },
+    {
+      "hs": "8536",
+      "ko": "저압 개폐·보호·접속기기",
+      "group": "power"
+    },
+    {
+      "hs": "8537",
+      "ko": "배전반·제어반",
+      "group": "power"
+    },
+    {
+      "hs": "8501",
+      "ko": "전동기·발전기",
+      "group": "power"
+    },
+    {
+      "hs": "8502",
+      "ko": "발전세트",
+      "group": "power"
+    },
+    {
+      "hs": "8413",
+      "ko": "액체 펌프",
+      "group": "cooling"
+    },
+    {
+      "hs": "8414",
+      "ko": "공기펌프·압축기·팬",
+      "group": "cooling"
+    },
+    {
+      "hs": "8419",
+      "ko": "가열·냉각 처리장비",
+      "group": "cooling"
+    },
+    {
+      "hs": "8421",
+      "ko": "원심분리·여과·청정 장비",
+      "group": "cooling"
+    },
+    {
+      "hs": "8481",
+      "ko": "밸브",
+      "group": "cooling"
+    },
+    {
+      "hs": "8482",
+      "ko": "볼·롤러 베어링",
+      "group": "cooling"
+    },
+    {
+      "hs": "2804",
+      "ko": "수소·희가스·실리콘 등",
+      "group": "materials"
+    },
+    {
+      "hs": "3818",
+      "ko": "전자용 도핑 소재(웨이퍼)",
+      "group": "materials"
+    },
+    {
+      "hs": "7403",
+      "ko": "정제 구리",
+      "group": "materials"
+    },
+    {
+      "hs": "7502",
+      "ko": "니켈 괴",
+      "group": "materials"
+    },
+    {
+      "hs": "7601",
+      "ko": "알루미늄 괴",
+      "group": "materials"
+    },
+    {
+      "hs": "8507",
+      "ko": "축전지(배터리)",
+      "group": "battery"
+    },
+    {
+      "hs": "2841",
+      "ko": "옥소금속산염(양극재 등)",
+      "group": "battery"
+    },
+    {
+      "hs": "8703",
+      "ko": "승용차",
+      "group": "auto"
+    },
+    {
+      "hs": "8708",
+      "ko": "자동차 부분품",
+      "group": "auto"
+    },
+    {
+      "hs": "8901",
+      "ko": "여객·화물선(LNG선 등)",
+      "group": "heavy"
+    },
+    {
+      "hs": "8905",
+      "ko": "해양구조물·특수선",
+      "group": "heavy"
+    },
+    {
+      "hs": "9306",
+      "ko": "탄약·유도무기",
+      "group": "heavy"
+    },
+    {
+      "hs": "8710",
+      "ko": "전차·장갑차",
+      "group": "heavy"
+    },
+    {
+      "hs": "8429",
+      "ko": "굴착기 등 건설기계",
+      "group": "heavy"
+    },
+    {
+      "hs": "8458",
+      "ko": "선반(공작기계)",
+      "group": "heavy"
+    },
+    {
+      "hs": "3901",
+      "ko": "폴리에틸렌(PE)",
+      "group": "materials"
+    },
+    {
+      "hs": "3902",
+      "ko": "폴리프로필렌(PP)",
+      "group": "materials"
+    },
+    {
+      "hs": "7208",
+      "ko": "열연 강판",
+      "group": "materials"
+    },
+    {
+      "hs": "7210",
+      "ko": "도금 강판",
+      "group": "materials"
+    },
+    {
+      "hs": "3304",
+      "ko": "화장품",
+      "group": "consumer"
+    },
+    {
+      "hs": "1902",
+      "ko": "라면·면류",
+      "group": "consumer"
+    },
+    {
+      "hs": "2008",
+      "ko": "조미김·조제 견과 등",
+      "group": "consumer"
+    },
+    {
+      "hs": "3002",
+      "ko": "백신·톡신·항체의약품",
+      "group": "consumer"
+    },
+    {
+      "hs": "3004",
+      "ko": "완제 의약품",
+      "group": "consumer"
+    },
+    {
+      "hs": "9018",
+      "ko": "의료·미용 기기",
+      "group": "consumer"
+    }
+  ]
+}

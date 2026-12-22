@@ -1,0 +1,194 @@
+"""Monthly Korean trade by HS code and by country from the Korea Customs Service OpenAPI.
+
+Needs DATA_GO_KR_KEY (the data.go.kr service key). Without it the script does nothing and exits
+cleanly, so the scheduled workflow keeps running the keyless collectors. The key must be approved
+for these three APIs on data.go.kr (one key covers all of them):
+  15101609 관세청_품목별 수출입실적(GW)        Itemtrade/getItemtradeList    HS code totals
+  15100475 관세청_품목별 국가별 수출입실적(GW)  nitemtrade/getNitemtradeList  HS code x country
+  15102108 관세청_수출입총괄(GW)               Newtrade/getNewtradeList      overall totals
+Each call covers at most 12 months. KCS revises the previous month around the 15th.
+Store: data/korea/hs/<code>.json  {"code", "start", "n", "exp", "imp", "exp_t", "cty": {ISO2: [exp]}}
+       data/korea/total.json      {"start", "n", "exp", "imp"}  (USD thousand, tonnes)
+"""
+import argparse
+import os
+import sys
+import time
+import urllib.parse
+import xml.etree.ElementTree as ET
+
+from common import (CONFIG, DATA, FetchError, http_get, last_complete_month, load_json, now_iso,
+                    save_json, ym_add, ym_diff, ym_range)
+
+BASE = 'https://apis.data.go.kr/1220000'
+STORE = DATA / 'korea'
+START = '2021-01'
+
+
+class KeyError_(Exception):
+    pass
+
+
+def encoded_key():
+    key = os.environ.get('DATA_GO_KR_KEY', '').strip()
+    if not key:
+        return None
+    return key if '%' in key else urllib.parse.quote(key, safe='')
+
+
+def parse_items(xml_text):
+    """Rows of a data.go.kr XML answer. Gateway errors arrive in a different envelope."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as err:
+        raise FetchError(f'not XML: {xml_text[:160]}') from err
+    reason = root.findtext('.//returnAuthMsg') or root.findtext('.//errMsg')
+    if root.tag == 'OpenAPI_ServiceResponse' or (reason and not root.findtext('.//resultCode')):
+        raise KeyError_(f'{reason} ({root.findtext(".//returnReasonCode")})')
+    code = root.findtext('.//resultCode')
+    if code not in (None, '00', '0', '000'):
+        raise FetchError(f'API result {code}: {root.findtext(".//resultMsg")}')
+    return [{child.tag: (child.text or '').strip() for child in item} for item in root.iter('item')]
+
+
+def to_period(value):
+    value = (value or '').strip()
+    if len(value) >= 7 and value[4] in '.-' and value[:4].isdigit() and value[5:7].isdigit():
+        return f'{value[:4]}-{value[5:7]}'
+    return None  # '총계' (range total) and anything else
+
+
+def num(value):
+    try:
+        return float(str(value).replace(',', ''))
+    except (TypeError, ValueError):
+        return None
+
+
+def call(key, path, **params):
+    query = '&'.join(f'{k}={v}' for k, v in params.items())
+    text = http_get(f'{BASE}/{path}?serviceKey={key}&{query}', min_interval=0.25, timeout=60)
+    return parse_items(text)
+
+
+def windows(start, end):
+    out, cur = [], start
+    while ym_diff(cur, end) >= 0:
+        stop = min(ym_add(cur, 11), end, key=lambda m: ym_diff(start, m))
+        out.append((cur, stop))
+        cur = ym_add(stop, 1)
+    return out
+
+
+def ensure(store, n):
+    for key in ('exp', 'imp', 'exp_t'):
+        store.setdefault(key, [])
+        store[key].extend([None] * (n - len(store[key])))
+    for series in store.setdefault('cty', {}).values():
+        series.extend([None] * (n - len(series)))
+    store['n'] = max(store.get('n', 0), n)
+
+
+def sum_rows(rows, fields):
+    """Rows may come at the requested HS level or split into longer codes: add them up by month."""
+    out = {}
+    for row in rows:
+        period = to_period(row.get('year'))
+        if not period:
+            continue
+        slot = out.setdefault(period, {f: 0.0 for f in fields})
+        for f in fields:
+            slot[f] += num(row.get(f)) or 0.0
+    return out
+
+
+def collect_code(key, code, countries, months, store):
+    for a, b in windows(months[0], months[-1]):
+        rows = call(key, 'Itemtrade/getItemtradeList', strtYymm=a.replace('-', ''), endYymm=b.replace('-', ''), hsSgn=code)
+        for period, v in sum_rows(rows, ('expDlr', 'impDlr', 'expWgt')).items():
+            idx = ym_diff(store['start'], period)
+            if idx < 0:
+                continue
+            ensure(store, idx + 1)
+            store['exp'][idx] = round(v['expDlr'] / 1000)
+            store['imp'][idx] = round(v['impDlr'] / 1000)
+            store['exp_t'][idx] = round(v['expWgt'] / 1000, 1)
+        for iso, _ in countries:
+            rows = call(key, 'nitemtrade/getNitemtradeList', strtYymm=a.replace('-', ''), endYymm=b.replace('-', ''), hsSgn=code, cntyCd=iso)
+            series = store['cty'].setdefault(iso, [])
+            for period, v in sum_rows(rows, ('expDlr',)).items():
+                idx = ym_diff(store['start'], period)
+                if idx < 0:
+                    continue
+                ensure(store, idx + 1)
+                series = store['cty'][iso]
+                series[idx] = round(v['expDlr'] / 1000)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('--full', action='store_true', help='refetch everything since 2021-01')
+    ap.add_argument('--only', default=None, help='comma separated HS codes')
+    args = ap.parse_args()
+    key = encoded_key()
+    status_path = STORE / 'api_status.json'
+    status = load_json(status_path) or {}
+    if not key:
+        print('DATA_GO_KR_KEY is not set; skipping the KCS OpenAPI collector.')
+        status.update({'key': False, 'checked': now_iso()})
+        save_json(status_path, status, compact=False)
+        return 0
+    cfg = load_json(CONFIG / 'sectors.json')
+    countries = cfg['countries']
+    codes = list(dict.fromkeys(h['code'] for s in cfg['sectors'] for h in s['hs']))
+    if args.only:
+        codes = [c for c in codes if c in args.only.split(',')]
+    end = last_complete_month()
+    began, calls_ok = time.time(), 0
+    try:
+        # A cheap probe first: which month has KCS published? Everything else depends on it.
+        total_path = STORE / 'total.json'
+        total = load_json(total_path) or {'start': START, 'n': 0, 'exp': [], 'imp': []}
+        recent = total.get('n', 0) == 0 or args.full
+        span = ym_range(START, end) if recent else ym_range(ym_add(end, -12), end)
+        for a, b in windows(span[0], span[-1]):
+            for row in call(key, 'Newtrade/getNewtradeList', strtYymm=a.replace('-', ''), endYymm=b.replace('-', '')):
+                period = to_period(row.get('year'))
+                if not period or not num(row.get('expDlr')):
+                    continue
+                idx = ym_diff(total['start'], period)
+                for k in ('exp', 'imp'):
+                    total[k].extend([None] * (idx + 1 - len(total[k])))
+                total['n'] = max(total['n'], idx + 1)
+                total['exp'][idx] = round((num(row.get('expDlr')) or 0) / 1000)
+                total['imp'][idx] = round((num(row.get('impDlr')) or 0) / 1000)
+        total['updated'] = now_iso()
+        save_json(total_path, total)
+        published = next((ym_add(START, i) for i in range(len(total['exp']) - 1, -1, -1) if total['exp'][i]), None)
+        for code in codes:
+            path = STORE / 'hs' / f'{code}.json'
+            store = load_json(path) or {'code': code, 'start': START, 'n': 0}
+            fresh = not store.get('n') or args.full
+            have = published and store.get('n', 0) > ym_diff(START, published) and store['exp'][ym_diff(START, published)] is not None
+            age = (time.time() - time.mktime(time.strptime(store['updated'][:19], '%Y-%m-%dT%H:%M:%S'))) / 86400 if store.get('updated') else 99
+            if not fresh and have and age < 7 and not args.only:
+                continue  # up to date; revisions are picked up by the weekly refresh
+            months = ym_range(START, end) if fresh else ym_range(ym_add(end, -12), end)
+            collect_code(key, code, countries, months, store)
+            store['updated'] = now_iso()
+            save_json(path, store)
+            calls_ok += 1
+            print(f'{code}: {store["n"]} months, latest export {store["exp"][-1] if store.get("exp") else None}', flush=True)
+    except KeyError_ as err:
+        print(f'KCS OpenAPI rejected the key: {err}')
+        status.update({'key': True, 'ok': False, 'error': str(err), 'checked': now_iso()})
+        save_json(status_path, status, compact=False)
+        return 0
+    status.update({'key': True, 'ok': True, 'error': None, 'checked': now_iso(), 'codes': calls_ok,
+                   'latest': end, 'minutes': round((time.time() - began) / 60, 1)})
+    save_json(status_path, status, compact=False)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

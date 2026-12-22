@@ -1,0 +1,62 @@
+name: Update data
+
+on:
+  schedule:
+    - cron: '17 * * * *'  # hourly; the keyless Comtrade API allows roughly 100 calls an hour
+  workflow_dispatch:
+    inputs:
+      comtrade_calls:
+        description: 'UN Comtrade call budget for this run'
+        default: '95'
+      press_since:
+        description: 'Re-crawl KCS releases back to this month (YYYY-MM); empty = latest pages only'
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Tests
+        run: |
+          python -m unittest discover -s tests
+          node --test tests/data.test.mjs
+
+      - name: KCS releases (korea.kr)
+        continue-on-error: true
+        run: python scripts/kcs_press.py ${{ inputs.press_since && format('--since {0}', inputs.press_since) || '' }}
+
+      - name: KCS OpenAPI (data.go.kr)
+        continue-on-error: true
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python scripts/kcs_api.py
+
+      - name: UN Comtrade
+        continue-on-error: true
+        run: python scripts/comtrade.py --max-calls ${{ inputs.comtrade_calls || 95 }} --max-minutes 35
+
+      - name: Build and validate
+        run: python scripts/build.py
+
+      - name: Commit new data
+        run: |
+          git config user.name 'trade-monitor-bot'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data
+          if git diff --cached --quiet; then echo 'No new data'; exit 0; fi
+          git commit -q -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 7; done
+          exit 1

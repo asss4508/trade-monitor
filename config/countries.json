@@ -1,0 +1,42 @@
+{
+  "_note": "UN Comtrade M49 codes. Taiwan is not a Comtrade reporter; as a partner it appears inside 490 'Other Asia, nes'.",
+  "reporters": [
+    {"code": 410, "ko": "한국", "iso": "KOR"},
+    {"code": 842, "ko": "미국", "iso": "USA"},
+    {"code": 156, "ko": "중국", "iso": "CHN"},
+    {"code": 392, "ko": "일본", "iso": "JPN"},
+    {"code": 344, "ko": "홍콩", "iso": "HKG"},
+    {"code": 764, "ko": "태국", "iso": "THA"},
+    {"code": 360, "ko": "인도네시아", "iso": "IDN"},
+    {"code": 458, "ko": "말레이시아", "iso": "MYS"},
+    {"code": 608, "ko": "필리핀", "iso": "PHL"},
+    {"code": 699, "ko": "인도", "iso": "IND"},
+    {"code": 484, "ko": "멕시코", "iso": "MEX"},
+    {"code": 124, "ko": "캐나다", "iso": "CAN"},
+    {"code": 76, "ko": "브라질", "iso": "BRA"},
+    {"code": 188, "ko": "코스타리카", "iso": "CRI"},
+    {"code": 276, "ko": "독일", "iso": "DEU"},
+    {"code": 528, "ko": "네덜란드", "iso": "NLD"},
+    {"code": 56, "ko": "벨기에", "iso": "BEL"},
+    {"code": 251, "ko": "프랑스", "iso": "FRA"},
+    {"code": 380, "ko": "이탈리아", "iso": "ITA"},
+    {"code": 724, "ko": "스페인", "iso": "ESP"},
+    {"code": 616, "ko": "폴란드", "iso": "POL"},
+    {"code": 348, "ko": "헝가리", "iso": "HUN"},
+    {"code": 203, "ko": "체코", "iso": "CZE"},
+    {"code": 703, "ko": "슬로바키아", "iso": "SVK"}
+  ],
+  "partners": [
+    {"code": 0, "ko": "전 세계"},
+    {"code": 156, "ko": "중국"},
+    {"code": 344, "ko": "홍콩"},
+    {"code": 392, "ko": "일본"},
+    {"code": 410, "ko": "한국"},
+    {"code": 490, "ko": "대만 등(기타 아시아)"},
+    {"code": 704, "ko": "베트남"},
+    {"code": 458, "ko": "말레이시아"},
+    {"code": 702, "ko": "싱가포르"},
+    {"code": 842, "ko": "미국"},
+    {"code": 484, "ko": "멕시코"}
+  ]
+}

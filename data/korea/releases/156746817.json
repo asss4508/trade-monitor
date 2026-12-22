@@ -1,0 +1,58 @@
+{
+ "id": "156746817",
+ "title": "2026년 2월 수출입 현황 [잠정치]",
+ "period": "2026-02",
+ "span": "month_prelim",
+ "published": "2026-03-03",
+ "source": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156746817",
+ "summary": [
+  "◇ 관세청은 1일, 2월 1일~28일 기간의 수출입 현황 잠정치를 발표했다.",
+  "◇ 수출은 674억 달러로 전년동기대비 29.0% 증가, 수입은 519억 달러로 7.5% 증가했고, 무역수지는 155억 달러 흑자를 기록했다고 밝혔다."
+ ],
+ "totals": {
+  "columns": [
+   "2월",
+   "1~2월",
+   "1월",
+   "2월p",
+   "1~2월p"
+  ],
+  "exports": {
+   "py_cur": 52292.0,
+   "py_ytd": 101469.0,
+   "prev": 65805.0,
+   "cur": 67448.0,
+   "ytd": 133254.0
+  },
+  "exports_yoy": {
+   "py_cur": 0.4,
+   "py_ytd": -5.0,
+   "prev": 33.8,
+   "cur": 29.0,
+   "ytd": 31.3
+  },
+  "imports": {
+   "py_cur": 48329.0,
+   "py_ytd": 99501.0,
+   "prev": 57090.0,
+   "cur": 51936.0,
+   "ytd": 109027.0
+  },
+  "imports_yoy": {
+   "py_cur": 0.2,
+   "py_ytd": -3.1,
+   "prev": 11.6,
+   "cur": 7.5,
+   "ytd": 9.6
+  },
+  "balance": {
+   "py_cur": 3964.0,
+   "py_ytd": 1968.0,
+   "prev": 8715.0,
+   "cur": 15512.0,
+   "ytd": 24227.0
+  }
+ },
+ "working_days": null,
+ "parsed_at": "2026-12-21T23:50:26+00:00"
+}

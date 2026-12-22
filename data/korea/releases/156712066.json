@@ -1,0 +1,55 @@
+{
+ "id": "156712066",
+ "title": "2025년 7월 수출입 현황",
+ "period": "2025-07",
+ "span": "month_prelim",
+ "published": "2025-08-01",
+ "source": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156712066",
+ "summary": [],
+ "totals": {
+  "columns": [
+   "7월",
+   "1~7월",
+   "6월",
+   "7월p",
+   "1~7월p"
+  ],
+  "exports": {
+   "py_cur": 57459.0,
+   "py_ytd": 392274.0,
+   "prev": 59801.0,
+   "cur": 60822.0,
+   "ytd": 395542.0
+  },
+  "exports_yoy": {
+   "py_cur": 13.9,
+   "py_ytd": 9.7,
+   "prev": 4.3,
+   "cur": 5.9,
+   "ytd": 0.8
+  },
+  "imports": {
+   "py_cur": 53839.0,
+   "py_ytd": 365692.0,
+   "prev": 50719.0,
+   "cur": 54211.0,
+   "ytd": 361152.0
+  },
+  "imports_yoy": {
+   "py_cur": 10.5,
+   "py_ytd": -4.3,
+   "prev": 3.3,
+   "cur": 0.7,
+   "ytd": -1.2
+  },
+  "balance": {
+   "py_cur": 3620.0,
+   "py_ytd": 26581.0,
+   "prev": 9082.0,
+   "cur": 6610.0,
+   "ytd": 34391.0
+  }
+ },
+ "working_days": null,
+ "parsed_at": "2026-12-22T00:04:43+00:00"
+}

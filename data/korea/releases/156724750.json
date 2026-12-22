@@ -1,0 +1,55 @@
+{
+ "id": "156724750",
+ "title": "2025년 10월 수출입 현황 [잠정치]",
+ "period": "2025-10",
+ "span": "month_prelim",
+ "published": "2025-11-03",
+ "source": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156724750",
+ "summary": [],
+ "totals": {
+  "columns": [
+   "10월",
+   "1~10월",
+   "9월",
+   "10월p",
+   "1~10월p"
+  ],
+  "exports": {
+   "py_cur": 57500.0,
+   "py_ytd": 565962.0,
+   "prev": 65929.0,
+   "cur": 59573.0,
+   "ytd": 579274.0
+  },
+  "exports_yoy": {
+   "py_cur": 4.6,
+   "py_ytd": 9.0,
+   "prev": 12.6,
+   "cur": 3.6,
+   "ytd": 2.4
+  },
+  "imports": {
+   "py_cur": 54332.0,
+   "py_ytd": 526182.0,
+   "prev": 56399.0,
+   "cur": 53516.0,
+   "ytd": 522844.0
+  },
+  "imports_yoy": {
+   "py_cur": 1.7,
+   "py_ytd": -2.1,
+   "prev": 8.2,
+   "cur": -1.5,
+   "ytd": -0.6
+  },
+  "balance": {
+   "py_cur": 3169.0,
+   "py_ytd": 39780.0,
+   "prev": 9531.0,
+   "cur": 6057.0,
+   "ytd": 56430.0
+  }
+ },
+ "working_days": null,
+ "parsed_at": "2026-12-21T23:58:52+00:00"
+}

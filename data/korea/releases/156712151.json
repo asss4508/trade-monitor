@@ -1,0 +1,55 @@
+{
+ "id": "156712151",
+ "title": "2025년 9월 수출입 현황 [잠정치]",
+ "period": "2025-09",
+ "span": "month_prelim",
+ "published": "2025-10-01",
+ "source": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156712151",
+ "summary": [],
+ "totals": {
+  "columns": [
+   "9월",
+   "1~9월",
+   "8월",
+   "9월p",
+   "1~9월p"
+  ],
+  "exports": {
+   "py_cur": 58545.0,
+   "py_ytd": 508461.0,
+   "prev": 58360.0,
+   "cur": 65954.0,
+   "ytd": 519781.0
+  },
+  "exports_yoy": {
+   "py_cur": 7.1,
+   "py_ytd": 9.6,
+   "prev": 1.2,
+   "cur": 12.7,
+   "ytd": 2.2
+  },
+  "imports": {
+   "py_cur": 52103.0,
+   "py_ytd": 471850.0,
+   "prev": 51848.0,
+   "cur": 56397.0,
+   "ytd": 469316.0
+  },
+  "imports_yoy": {
+   "py_cur": 2.2,
+   "py_ytd": -2.5,
+   "prev": -4.1,
+   "cur": 8.2,
+   "ytd": -0.5
+  },
+  "balance": {
+   "py_cur": 6442.0,
+   "py_ytd": 36611.0,
+   "prev": 6512.0,
+   "cur": 9558.0,
+   "ytd": 50465.0
+  }
+ },
+ "working_days": null,
+ "parsed_at": "2026-12-21T23:59:07+00:00"
+}

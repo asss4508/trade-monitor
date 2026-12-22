@@ -1,0 +1,251 @@
+"""Turn the collected stores into the files the site reads, check them, and log what changed.
+
+Outputs
+  data/site/meta.json         catalog, data freshness, changelog (read first by the page)
+  data/site/korea-press.json  KCS 10/20-day and monthly releases as one ordered list
+  data/comtrade/r/<code>.json World-partner series of every product for one reporter
+Fails (exit 1) when a store is inconsistent, so a broken collection never reaches the site.
+"""
+import sys
+
+from common import CONFIG, DATA, load_json, now_iso, save_json, ym_add
+
+SITE = DATA / 'site'
+SPAN_ORDER = {'1-10': 0, '1-20': 1, 'month_prelim': 2, 'month_final': 3}
+
+
+def latest_index(series):
+    for i in range(len(series) - 1, -1, -1):
+        if series[i] is not None:
+            return i
+    return None
+
+
+def check_product(store, problems):
+    n = store['n']
+    for rep, flows in store['v'].items():
+        for flow, partners in flows.items():
+            for partner, series in partners.items():
+                if len(series) != n:
+                    problems.append(f"{store['hs']} {rep}/{flow}/{partner}: length {len(series)} != {n}")
+                if any(v is not None and v < 0 for v in series):
+                    problems.append(f"{store['hs']} {rep}/{flow}/{partner}: negative value")
+
+
+def build_comtrade(products, reporters, problems):
+    by_reporter = {str(r['code']): {'code': r['code'], 'v': {}, 'w': {}} for r in reporters}
+    coverage = {}
+    start, n = None, 0
+    for hs in products:
+        store = load_json(DATA / 'comtrade' / 'p' / f'{hs}.json')
+        if not store:
+            continue
+        check_product(store, problems)
+        start, n = store['start'], max(n, store['n'])
+        for rep, flows in store['v'].items():
+            for flow, partners in flows.items():
+                world = partners.get('0')
+                if not world or rep not in by_reporter:
+                    continue
+                by_reporter[rep]['v'].setdefault(hs, {})[flow] = world
+                idx = latest_index(world)
+                if idx is not None:
+                    cov = coverage.setdefault(rep, {}).setdefault(flow, [None, 0])
+                    cov[0] = max(cov[0] or -1, idx)
+                    cov[1] += 1
+            for flow, series in store['w'].get(rep, {}).items():
+                by_reporter[rep]['w'].setdefault(hs, {})[flow] = series
+    if start is None:
+        return None
+    for rep, out in by_reporter.items():
+        out.update({'start': start, 'n': n})
+        for flows in list(out['v'].values()) + list(out['w'].values()):
+            for flow, series in flows.items():
+                flows[flow] = series + [None] * (n - len(series))
+        save_json(DATA / 'comtrade' / 'r' / f'{rep}.json', out)
+    status = load_json(DATA / 'comtrade' / 'status.json') or {}
+    latest = {rep: {flow: ym_add(start, v[0]) for flow, v in flows.items()} for rep, flows in coverage.items()}
+    world_months = sorted(status.get('world', {}))
+    partner_months = sorted(status.get('partner', {}))
+    return {
+        'start': start, 'n': n, 'latest': latest, 'valuation': status.get('valuation', {}),
+        'world_fetched': world_months, 'partner_fetched': partner_months,
+        'updated': status.get('updated'), 'world_months': [world_months[0], world_months[-1]] if world_months else None,
+        'partner_months': [partner_months[0], partner_months[-1]] if partner_months else None,
+        'partner_month_count': len(partner_months), 'world_month_count': len(world_months),
+    }
+
+
+def build_press(problems):
+    index = load_json(DATA / 'korea' / 'index.json') or {'releases': {}}
+    out = []
+    for nid in index['releases']:
+        rec = load_json(DATA / 'korea' / 'releases' / f'{nid}.json')
+        if not rec or not rec.get('totals'):
+            continue
+        t = rec['totals']
+        exp = t.get('exports') or {}
+        if not exp.get('cur') or exp['cur'] <= 0:
+            problems.append(f'release {nid}: export total missing')
+            continue
+        out.append({k: rec.get(k) for k in ('id', 'period', 'span', 'published', 'title', 'source', 'summary', 'items',
+                                            'countries', 'country_month', 'working_days')} | {
+            'exports': exp, 'exports_yoy': t.get('exports_yoy'), 'imports': t.get('imports'),
+            'imports_yoy': t.get('imports_yoy'), 'balance': t.get('balance'), 'columns': t.get('columns')})
+    out.sort(key=lambda r: (r['period'], SPAN_ORDER.get(r['span'], 9)))
+    # Within a month the cumulative 1-10 < 1-20 < whole month; a reversal means a parsing slip.
+    by_month = {}
+    for r in out:
+        by_month.setdefault(r['period'], {})[r['span']] = r['exports']['cur']
+    for month, spans in by_month.items():
+        if spans.get('1-10') and spans.get('1-20') and spans['1-10'] > spans['1-20']:
+            problems.append(f'{month}: 1-10 exports exceed 1-20 exports')
+        full = spans.get('month_final') or spans.get('month_prelim')
+        if spans.get('1-20') and full and spans['1-20'] > full:
+            problems.append(f'{month}: 1-20 exports exceed the monthly total')
+    save_json(SITE / 'korea-press.json', out)
+    return out
+
+
+def summarize_press(rows):
+    latest = {}
+    for r in rows:
+        latest[r['span']] = {'period': r['period'], 'published': r['published'], 'id': r['id']}
+    return {'count': len(rows), 'latest': latest, 'last': rows[-1]['period'] + ' ' + rows[-1]['span'] if rows else None}
+
+
+def korea_api_summary(sectors):
+    status = load_json(DATA / 'korea' / 'api_status.json') or {}
+    codes = sorted({h['code'] for s in sectors for h in s['hs']})
+    have = {}
+    for code in codes:
+        store = load_json(DATA / 'korea' / 'hs' / f'{code}.json')
+        if store and store.get('exp'):
+            idx = latest_index(store['exp'])
+            have[code] = ym_add(store['start'], idx) if idx is not None else None
+    return {'key': status.get('key', False), 'ok': status.get('ok'), 'error': status.get('error'),
+            'checked': status.get('checked'), 'codes': have}
+
+
+def changelog(old_meta, comtrade, press):
+    entries = list((old_meta or {}).get('changes') or [])
+    stamp = now_iso()
+    if comtrade and old_meta and old_meta.get('comtrade'):
+        before = old_meta['comtrade'].get('latest', {})
+        for rep, flows in comtrade['latest'].items():
+            for flow, month in flows.items():
+                prev = before.get(rep, {}).get(flow)
+                if prev != month and (prev is None or month > prev):
+                    entries.append({'at': stamp, 'kind': 'comtrade', 'reporter': rep, 'flow': flow, 'month': month})
+    if press and old_meta and old_meta.get('press'):
+        seen = {v.get('id') for v in old_meta['press'].get('latest', {}).values()}
+        for span, info in press['latest'].items():
+            if info['id'] not in seen:
+                entries.append({'at': stamp, 'kind': 'press', 'span': span, 'month': info['period'], 'published': info['published']})
+    return entries[-150:]
+
+
+def growth(series, i, months=1):
+    """Growth of the last `months` months against the same months a year earlier."""
+    if i is None or i - 12 - (months - 1) < 0:
+        return None
+    now = series[i - months + 1:i + 1]
+    then = series[i - 12 - months + 1:i - 12 + 1]
+    if len(now) != months or any(v is None for v in now + then) or sum(then) <= 0:
+        return None
+    return sum(now) / sum(then) - 1
+
+
+def build_signals(products_cfg, sectors, start):
+    """Small precomputed summaries for the overview, so it does not load every product file.
+    mirror: US imports from Korea (partner 410) for each sector's HS4 heading.
+    surge: largest 3-month growth by reporter, flow and product, with a size floor."""
+    if not start:
+        return {}
+    names = {p['hs']: p['ko'] for p in products_cfg['items']}
+    mirror, surge = {}, []
+    for hs in names:
+        store = load_json(DATA / 'comtrade' / 'p' / f'{hs}.json')
+        if not store:
+            continue
+        us = store['v'].get('842', {}).get('M', {})
+        kr, world = us.get('410'), us.get('0')
+        if kr and world:
+            i = latest_index(kr)
+            if i is not None:
+                share = kr[i] / world[i] if world[i] else None
+                share_py = kr[i - 12] / world[i - 12] if i >= 12 and kr[i - 12] is not None and world[i - 12] else None
+                mirror[hs] = {'month': ym_add(store['start'], i), 'value': kr[i], 'yoy': growth(kr, i), 'g3': growth(kr, i, 3),
+                              'share': share, 'share_py': share_py}
+        for rep, flows in store['v'].items():
+            for flow, partners in flows.items():
+                world = partners.get('0')
+                if not world:
+                    continue
+                i = latest_index(world)
+                g = growth(world, i, 3)
+                recent = sum(v for v in world[max(0, i - 2):i + 1] if v) if i is not None else 0
+                if g is not None and recent >= 300000:  # at least USD 300M over the 3 months
+                    surge.append({'hs': hs, 'rep': rep, 'flow': flow, 'month': ym_add(store['start'], i), 'g3': g, 'value3': recent})
+    surge.sort(key=lambda r: -r['g3'])
+    sector_mirror = []
+    for s in sectors['sectors']:
+        heads = [h['code'][:4] for h in s['hs'] if h['code'][:4] in mirror]
+        if heads:
+            sector_mirror.append({'sector': s['id'], 'hs': heads[0], **mirror[heads[0]]})
+    return {'mirror': mirror, 'sector_mirror': sector_mirror, 'surge': surge[:40], 'surge_down': sorted(surge, key=lambda r: r['g3'])[:20],
+            **korea_hs_signals(sectors)}
+
+
+def korea_hs_signals(sectors):
+    """Latest month, YoY and 3-month growth of Korea's exports per HS code and per sector
+    (sum of the sector's codes), from the KCS OpenAPI store."""
+    codes, by_sector = {}, {}
+    for s in sectors['sectors']:
+        total, start = None, None
+        for h in s['hs']:
+            store = load_json(DATA / 'korea' / 'hs' / f"{h['code']}.json")
+            if not store or not store.get('exp'):
+                continue
+            exp = store['exp']
+            i = latest_index(exp)
+            if i is None:
+                continue
+            codes[h['code']] = {'month': ym_add(store['start'], i), 'value': exp[i], 'yoy': growth(exp, i), 'g3': growth(exp, i, 3)}
+            start = store['start']
+            total = exp[:] if total is None else [None if a is None or b is None else a + b for a, b in zip(total, exp + [None] * (len(total) - len(exp)))]
+        if total:
+            i = latest_index(total)
+            if i is not None:
+                by_sector[s['id']] = {'month': ym_add(start, i), 'value': total[i], 'yoy': growth(total, i), 'g3': growth(total, i, 3),
+                                      'spark': total[max(0, i - 23):i + 1]}
+    return {'korea_hs': codes, 'korea_sector': by_sector}
+
+
+def main():
+    products_cfg = load_json(CONFIG / 'products.json')
+    countries = load_json(CONFIG / 'countries.json')
+    sectors = load_json(CONFIG / 'sectors.json')
+    problems = []
+    comtrade = build_comtrade([p['hs'] for p in products_cfg['items']], countries['reporters'], problems)
+    press_rows = build_press(problems)
+    press = summarize_press(press_rows)
+    old = load_json(SITE / 'meta.json')
+    meta = {
+        'built': now_iso(),
+        'products': products_cfg, 'countries': countries, 'sectors': sectors,
+        'comtrade': comtrade, 'press': press, 'korea_api': korea_api_summary(sectors['sectors']),
+    }
+    meta['changes'] = changelog(old, comtrade, press)
+    if problems:
+        print('data problems:\n  ' + '\n  '.join(problems[:40]))
+        return 1
+    save_json(SITE / 'signals.json', build_signals(products_cfg, sectors, comtrade and comtrade['start']))
+    save_json(SITE / 'meta.json', meta)
+    print(f"built: comtrade {comtrade['n'] if comtrade else 0} months, press {press['count']} releases, "
+          f"{len(meta['changes'])} changelog entries")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

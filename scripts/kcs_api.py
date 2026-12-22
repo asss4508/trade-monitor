@@ -17,6 +17,7 @@ import sys
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 
 from common import (CONFIG, DATA, FetchError, http_get, last_complete_month, load_json, now_iso,
                     save_json, ym_add, ym_diff, ym_range)
@@ -154,9 +155,14 @@ def collect_code(key, code, countries, months, store):
             store['exp'][idx] = round(v['expDlr'] / 1000)
             store['imp'][idx] = round(v['impDlr'] / 1000)
             store['exp_t'][idx] = round(v['expWgt'] / 1000, 1)
-        for iso, _ in countries:
+        # The gateway takes seconds per answer, so the 19 country calls run a few at a time
+        # (request starts stay at least 0.25 s apart across threads).
+        def by_country(iso):
             rows = call(key, 'nitemtrade/getNitemtradeList', strtYymm=a.replace('-', ''), endYymm=b.replace('-', ''), hsSgn=code, cntyCd=iso)
-            rows = pick_level([r for r in rows if not r.get('statCd') or r.get('statCd') == iso], code)
+            return iso, pick_level([r for r in rows if not r.get('statCd') or r.get('statCd') == iso], code)
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            answers = list(pool.map(by_country, [iso for iso, _ in countries]))
+        for iso, rows in answers:
             series = store['cty'].setdefault(iso, [])
             for period, v in sum_rows(rows, ('expDlr',)).items():
                 idx = ym_diff(store['start'], period)

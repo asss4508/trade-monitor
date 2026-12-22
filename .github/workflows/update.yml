@@ -11,6 +11,9 @@ on:
       press_since:
         description: 'Re-crawl KCS releases back to this month (YYYY-MM); empty = latest pages only'
         default: ''
+      kcs_minutes:
+        description: 'Time budget for the KCS OpenAPI collector (minutes)'
+        default: '20'
 
 permissions:
   contents: write
@@ -42,7 +45,7 @@ jobs:
         continue-on-error: true
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python scripts/kcs_api.py --max-minutes 20
+        run: python scripts/kcs_api.py --max-minutes ${{ inputs.kcs_minutes || 20 }}
 
       - name: UN Comtrade
         continue-on-error: true
